@@ -194,7 +194,11 @@
                 if (exp !== 'any') params.set('experience', exp);
                 if (schedule === 'remote') params.set('schedule', 'remote');
 
-                const resp = await fetch('https://' + 'api.hh.ru/vacancies?' + params.toString());
+                const resp = await fetch('https://' + 'api.hh.ru/vacancies?' + params.toString(), {
+                    headers: {
+                        'HH-User-Agent': 'HHSmartFilter/1.0 (fast_travel@bk.ru)'
+                    }
+                });
                 if (!resp.ok) throw new Error('Ошибка API hh.ru: ' + resp.status);
                 const data = await resp.json();
                 const items = data.items || [];
