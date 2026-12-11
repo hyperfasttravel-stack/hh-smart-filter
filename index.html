@@ -194,7 +194,7 @@
                 if (exp !== 'any') params.set('experience', exp);
                 if (schedule === 'remote') params.set('schedule', 'remote');
 
-                const resp = await fetch(`https://hh.ru{params.toString()}`);
+                const resp = await fetch('https://' + 'api.hh.ru/vacancies?' + params.toString());
                 if (!resp.ok) throw new Error('Ошибка API hh.ru: ' + resp.status);
                 const data = await resp.json();
                 const items = data.items || [];
