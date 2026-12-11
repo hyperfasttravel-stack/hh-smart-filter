@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HH Smart Filter | Умный подбор удалённых вакансий</title>
+    <style>
+        :root {
+            --bg: #0e1116;
+            --card: #161b24;
+            --border: #2a3344;
+            --red: #d6001c;
+            --accent: #00d4ff;
+            --green: #00e676;
+            --text: #f0f4f8;
+            --muted: #8f9eb3;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0 0 50px 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        }
+        .topbar {
+            background: #131822;
+            border-bottom: 1px solid var(--border);
+            padding: 14px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .brand { font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+        .hh-badge { background: var(--red); color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 12px; font-weight: 900; }
+
+        .wrap { max-width: 920px; margin: 18px auto; padding: 0 16px; }
+        .filter-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        input, select {
+            width: 100%; padding: 10px 12px; border-radius: 8px;
+            border: 1px solid var(--border); background: #0d1117; color: #fff; font-size: 13.5px;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+        .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .preset-btn {
+            background: rgba(0, 212, 255, 0.12);
+            border: 1px solid rgba(0, 212, 255, 0.4);
+            color: var(--accent);
+            padding: 5px 10px; border-radius: 20px; font-size: 12px; cursor: pointer;
+        }
+        .preset-btn:hover { background: rgba(0, 212, 255, 0.25); }
+
+        .btn-search {
+            width: 100%; padding: 13px; border-radius: 10px; border: none;
+            background: linear-gradient(135deg, #d6001c, #990014);
+            color: #fff; font-weight: 800; font-size: 15px; cursor: pointer;
+        }
+        .btn-search:disabled { opacity: 0.5; cursor: wait; }
+
+        .vac-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+        }
+        .vac-card.best { border-color: var(--green); box-shadow: 0 0 16px rgba(0,230,118,0.15); }
+        .vac-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .vac-title { font-size: 16.5px; font-weight: 800; color: #fff; text-decoration: none; }
+        .vac-title:hover { color: var(--accent); }
+        .vac-salary { font-weight: 800; color: var(--green); white-space: nowrap; font-size: 15px; }
+        .vac-meta { font-size: 12.5px; color: var(--muted); margin: 5px 0 8px 0; }
+        .vac-snippet { font-size: 13px; line-height: 1.45; color: #cfd8e3; margin-bottom: 10px; }
+        .tags-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+        .tag-good { background: rgba(0,230,118,0.14); border: 1px solid rgba(0,230,118,0.4); color: #69f0ae; font-size: 11px; padding: 2px 7px; border-radius: 5px; }
+        .vac-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-open { background: #1e293b; color: #fff; text-decoration: none; padding: 7px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--border); }
+        .btn-cover { background: rgba(0,212,255,0.16); color: var(--accent); border: 1px solid var(--accent); padding: 7px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="topbar">
+        <div class="brand"><span class="hh-badge">hh API</span> Умный фильтр вакансий</div>
+        <div id="status-info" style="font-size:12px; color:var(--muted);">Готов к поиску</div>
+    </div>
+
+    <div class="wrap">
+        <div class="filter-panel">
+            <div class="presets">
+                <span style="font-size:12px; color:var(--muted); align-self:center;">Быстрые пресеты:</span>
+                <button class="preset-btn" onclick="applyPreset('автоматизация ИИ')">🤖 Автоматизация и ИИ</button>
+                <button class="preset-btn" onclick="applyPreset('junior python')">🐍 Junior Python</button>
+                <button class="preset-btn" onclick="applyPreset('инженер технической поддержки')">🛠 Техподдержка L2</button>
+                <button class="preset-btn" onclick="applyPreset('младший аналитик 1с')">📊 Аналитик 1С / Бизнес</button>
+            </div>
+
+            <div class="grid-2">
+                <div>
+                    <label>Поисковый запрос (должность / слова):</label>
+                    <input type="text" id="q-text" value="автоматизация ИИ">
+                </div>
+                <div>
+                    <label>Опыт работы (строго по API hh.ru):</label>
+                    <select id="q-exp">
+                        <option value="noExperience">Без опыта</option>
+                        <option value="between1And3" selected>От 1 года до 3 лет (вкл. Junior)</option>
+                        <option value="any">Любой опыт</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div>
+                    <label>Минимальная зарплата (₽):</label>
+                    <input type="number" id="q-salary" value="45000" step="5000">
+                </div>
+                <div>
+                    <label>Формат работы:</label>
+                    <select id="q-schedule">
+                        <option value="remote" selected>Только удалённая работа</option>
+                        <option value="any">Любой формат</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div>
+                    <label>Стоп-слова (исключать вакансии с этими словами):</label>
+                    <input type="text" id="q-stop" value="senior, lead, от 3 лет, холодные звонки, продавец, курьер, водитель, вахта">
+                </div>
+                <div>
+                    <label>Плюс-слова (поднимать наверх в выдаче):</label>
+                    <input type="text" id="q-plus" value="junior, ассистент, стажер, обучение, наставник, chatgpt, ai, ии, python, боты, таблицы, без опыта">
+                </div>
+            </div>
+
+            <button class="btn-search" id="search-btn" onclick="fetchVacancies()">🔍 Найти и отфильтровать вакансии на hh.ru</button>
+        </div>
+
+        <div id="results-box"></div>
+    </div>
+    <script>
+        function applyPreset(queryText) {
+            document.getElementById('q-text').value = queryText;
+            fetchVacancies();
+        }
+
+        function formatSalary(sal) {
+            if (!sal) return 'З/п не указана';
+            const cur = sal.currency === 'RUR' ? '₽' : sal.currency;
+            if (sal.from && sal.to) return `${sal.from.toLocaleString('ru-RU')} – ${sal.to.toLocaleString('ru-RU')} ${cur}`;
+            if (sal.from) return `от ${sal.from.toLocaleString('ru-RU')} ${cur}`;
+            if (sal.to) return `до ${sal.to.toLocaleString('ru-RU')} ${cur}`;
+            return 'З/п не указана';
+        }
+
+        async function fetchVacancies() {
+            const btn = document.getElementById('search-btn');
+            const status = document.getElementById('status-info');
+            const box = document.getElementById('results-box');
+
+            const text = document.getElementById('q-text').value.trim();
+            const exp = document.getElementById('q-exp').value;
+            const minSal = parseInt(document.getElementById('q-salary').value || '0', 10);
+            const schedule = document.getElementById('q-schedule').value;
+
+            const stopWords = document.getElementById('q-stop').value
+                .toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+            const plusWords = document.getElementById('q-plus').value
+                .toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+
+            btn.disabled = true;
+            btn.innerText = '⏳ Загружаем свежие вакансии с api.hh.ru...';
+            box.innerHTML = '';
+
+            try {
+                // Запрашиваем 100 свежих вакансий по России (area=113)
+                const params = new URLSearchParams({
+                    text: text,
+                    area: '113',
+                    per_page: '100',
+                    order_by: 'publication_time'
+                });
+                if (exp !== 'any') params.set('experience', exp);
+                if (schedule === 'remote') params.set('schedule', 'remote');
+
+                const resp = await fetch(`https://hh.ru{params.toString()}`);
+                if (!resp.ok) throw new Error('Ошибка API hh.ru: ' + resp.status);
+                const data = await resp.json();
+                const items = data.items || [];
+
+                let filteredOutCount = 0;
+                const prepared = [];
+
+                items.forEach(v => {
+                    // 1. Проверка минимальной зарплаты (если зарплата указана)
+                    if (minSal > 0 && v.salary) {
+                        const salVal = v.salary.from || v.salary.to || 0;
+                        if (salVal > 0 && salVal < minSal && v.salary.currency === 'RUR') {
+                            filteredOutCount++;
+                            return;
+                        }
+                    }
+
+                    const reqText = (v.snippet && v.snippet.requirement) ? v.snippet.requirement : '';
+                    const respText = (v.snippet && v.snippet.responsibility) ? v.snippet.responsibility : '';
+                    const fullLower = `${v.name} ${reqText} ${respText}`.toLowerCase().replace(/<[^>]+>/g, '');
+
+                    // 2. Жёсткий отсев по стоп-словам
+                    const hasStop = stopWords.some(sw => fullLower.includes(sw));
+                    if (hasStop) {
+                        filteredOutCount++;
+                        return;
+                    }
+
+                    // 3. Подсчёт баллов по плюс-словам
+                    const matchedPlus = plusWords.filter(pw => fullLower.includes(pw));
+                    prepared.push({
+                        ...v,
+                        cleanReq: reqText.replace(/<[^>]+>/g, ''),
+                        cleanResp: respText.replace(/<[^>]+>/g, ''),
+                        matchedPlus,
+                        score: matchedPlus.length
+                    });
+                });
+
+                // Сортируем: сначала вакансии с максимальным совпадением плюс-слов
+                prepared.sort((a, b) => b.score - a.score);
+
+                status.innerText = `Загружено: ${items.length} • Отсеяно мусора: ${filteredOutCount} • Подходит: ${prepared.length}`;
+
+                if (prepared.length === 0) {
+                    box.innerHTML = '<div class="vac-card" style="text-align:center; color:var(--muted);">По заданным жёстким фильтрам вакансий не найдено. Попробуйте убрать часть стоп-слов или изменить запрос.</div>';
+                    return;
+                }
+
+                box.innerHTML = prepared.map(v => {
+                    const pubDate = v.published_at ? new Date(v.published_at).toLocaleDateString('ru-RU') : '';
+                    const safeTitle = v.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    return `
+                        <div class="vac-card ${v.score >= 2 ? 'best' : ''}">
+                            <div class="vac-top">
+                                <a class="vac-title" href="${v.alternate_url}" target="_blank">${v.name}</a>
+                                <div class="vac-salary">${formatSalary(v.salary)}</div>
+                            </div>
+                            <div class="vac-meta">
+                                🏢 <b>${v.employer ? v.employer.name : 'Компания'}</b> &nbsp;•&nbsp; 📍 ${v.area ? v.area.name : ''} &nbsp;•&nbsp; 📅 ${pubDate}
+                            </div>
+                            ${v.matchedPlus.length > 0 ? `
+                                <div class="tags-row">
+                                    ${v.matchedPlus.map(t => `<span class="tag-good">✅ ${t}</span>`).join('')}
+                                </div>
+                            ` : ''}
+                            <div class="vac-snippet">
+                                ${v.cleanReq ? `<div><b>Требования:</b> ${v.cleanReq}</div>` : ''}
+                                ${v.cleanResp ? `<div style="margin-top:4px;"><b>Задачи:</b> ${v.cleanResp}</div>` : ''}
+                            </div>
+                            <div class="vac-actions">
+                                <a class="btn-open" href="${v.alternate_url}" target="_blank">🔗 Открыть на hh.ru</a>
+                                <button class="btn-cover" onclick="copyCoverLetter('${safeTitle}', this)">📋 Скопировать отклик под эту вакансию</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            } catch (err) {
+                status.innerText = 'Ошибка загрузки';
+                box.innerHTML = `<div class="vac-card" style="color:#ff8a80;">Не удалось загрузить вакансии: ${err.message}</div>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '🔍 Найти и отфильтровать вакансии на hh.ru';
+            }
+        }
+
+        function copyCoverLetter(vacTitle, btn) {
+            const letter = `Здравствуйте! Меня заинтересовала вакансия «${vacTitle}».\n\n` +
+                `У меня 6+ лет опыта в производственном контроле качества (ОТК, ЧПУ) и технической поддержке (МТС), а также сертификат бизнес-аналитика 1С (ASTON). Сейчас я целенаправленно перехожу в IT и уже создал 4 рабочих пет-проекта на Python и JavaScript, которые автоматизируют реальные задачи из моего опыта:\n` +
+                `— Генератор заключений ОТК в Word с электронной подписью: https://github.io` +
+                `— Умный поиск по базе знаний техподдержки (стемминг + синонимы): https://github.io` +
+                `— Интерактивная карта с GPS-навигатором, Supabase и облачным ботом на Python: https://github.com` +
+                `Умею глубоко погружаться в бизнес-процессы, быстро собирать рабочие прототипы с помощью Python, JS и AI-инструментов и доводить задачи до результата. Буду рад пообщаться на собеседовании и обсудить задачи вашей команды!`;
+
+            navigator.clipboard.writeText(letter);
+            const old = btn.innerText;
+            btn.innerText = '✅ Письмо скопировано!';
+            setTimeout(() => { btn.innerText = old; }, 2000);
+        }
+
+        fetchVacancies();
+    </script>
+</body>
+</html>
