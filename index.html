@@ -123,6 +123,10 @@
                 <div>
                     <label>Минимальная зарплата (₽):</label>
                     <input type="number" id="q-salary" value="45000" step="5000">
+                    <label style="display:flex; align-items:center; gap:6px; margin-top:6px; cursor:pointer; color:#cbd5e1;">
+                        <input type="checkbox" id="q-hide-nosal" style="width:auto; accent-color:#00d4ff;" onchange="fetchVacancies()">
+                        Скрывать вакансии, где З/П не указана
+                    </label>
                 </div>
                 <div>
                     <label>Формат работы:</label>
@@ -134,170 +138,171 @@
             </div>
 
             <div class="grid-2">
-                <div>
-                    <label>Стоп-слова (исключать вакансии с этими словами):</label>
-                    <input type="text" id="q-stop" value="senior, lead, от 3 лет, холодные звонки, продавец, курьер, водитель, вахта">
+                <div style="background:#0d1117; border:1px solid var(--border); border-radius:10px; padding:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <label style="margin:0; color:#ff8a80; font-weight:bold;">⛔ Стоп-слова (исключать):</label>
+                        <span onclick="resetFilterTags()" style="font-size:11px; color:var(--accent); cursor:pointer;">Сбросить всё</span>
+                    </div>
+                    <div style="display:flex; gap:5px; margin-bottom:8px;">
+                        <input type="text" id="new-stop-inp" placeholder="Добавить стоп-слово..." style="padding:6px 10px; font-size:12.5px;" onkeydown="if(event.key==='Enter') addTagWord('stop')">
+                        <button type="button" onclick="addTagWord('stop')" style="background:rgba(214,0,28,0.25); border:1px solid var(--red); color:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-weight:bold;">+</button>
+                    </div>
+                    <div id="stop-tags-box" style="display:flex; flex-wrap:wrap; gap:5px; max-height:95px; overflow-y:auto;"></div>
                 </div>
-                <div>
-                    <label>Плюс-слова (поднимать наверх в выдаче):</label>
-                    <input type="text" id="q-plus" value="junior, ассистент, стажер, обучение, наставник, chatgpt, ai, ии, python, боты, таблицы, без опыта">
+
+                <div style="background:#0d1117; border:1px solid var(--border); border-radius:10px; padding:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <label style="margin:0; color:#69f0ae; font-weight:bold;">✅ Мои навыки (обязательно в вакансии):</label>
+                        <label style="margin:0; font-size:11px; color:#cbd5e1; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                            <input type="checkbox" id="q-strict-skills" checked style="width:auto; accent-color:#00e676;" onchange="fetchVacancies()"> Строго
+                        </label>
+                    </div>
+                    <div style="display:flex; gap:5px; margin-bottom:8px;">
+                        <input type="text" id="new-plus-inp" placeholder="Добавить мой навык..." style="padding:6px 10px; font-size:12.5px;" onkeydown="if(event.key==='Enter') addTagWord('plus')">
+                        <button type="button" onclick="addTagWord('plus')" style="background:rgba(0,230,118,0.2); border:1px solid var(--green); color:#69f0ae; border-radius:7px; padding:0 12px; cursor:pointer; font-weight:bold;">+</button>
+                    </div>
+                    <div id="plus-tags-box" style="display:flex; flex-wrap:wrap; gap:5px; max-height:95px; overflow-y:auto;"></div>
                 </div>
             </div>
 
-            <button class="btn-search" id="search-btn" onclick="fetchVacancies()">🔍 Найти и отфильтровать вакансии на hh.ru</button>
+            <button class="btn-search" id="search-btn" onclick="fetchVacancies()">🔍 Найти и отфильтровать вакансии</button>
         </div>
 
         <div id="results-box"></div>
     </div>
     <script>
-        function applyPreset(queryText) {
-            document.getElementById('q-text').value = queryText;
+        const DEF_STOP = ["senior","lead","руководитель","директор","операционный","от 3 лет","от 5 лет","холодные звонки","продажам","продавец","smm","маркетолог","таргетолог","копирайтер","дизайнер","бухгалтер","логист","вэд","амбассадор","маркетплейс","вб","wb","ozon","озон","курьер","водитель","вахта","колл-центра"];
+        const DEF_PLUS = ["автоматизац","нейросет","искусственный интеллект","llm","gpt","python","бот","junior","ассистент","стажер","обучение","наставник","n8n","make","таблиц","sql","api","интеграц","аналитик","поддержк","1с"];
+
+        let stopWords = JSON.parse(localStorage.getItem('hh_stop_v3') || 'null') || [...DEF_STOP];
+        let plusWords = JSON.parse(localStorage.getItem('hh_plus_v3') || 'null') || [...DEF_PLUS];
+
+        function renderFilterTags() {
+            document.getElementById('stop-tags-box').innerHTML = stopWords.map((w, i) =>
+                `<span style="background:rgba(214,0,28,0.2);border:1px solid #d6001c;color:#ffab91;font-size:11px;padding:2px 7px;border-radius:6px;">${w} <b onclick="removeTagWord('stop',${i})" style="cursor:pointer;color:#fff;">×</b></span>`
+            ).join('');
+            document.getElementById('plus-tags-box').innerHTML = plusWords.map((w, i) =>
+                `<span style="background:rgba(0,230,118,0.15);border:1px solid #00e676;color:#69f0ae;font-size:11px;padding:2px 7px;border-radius:6px;">${w} <b onclick="removeTagWord('plus',${i})" style="cursor:pointer;color:#fff;">×</b></span>`
+            ).join('');
+        }
+
+        function addTagWord(type) {
+            const inp = document.getElementById(type === 'stop' ? 'new-stop-inp' : 'new-plus-inp');
+            const val = (inp.value || '').trim().toLowerCase();
+            if (!val) return;
+            if (type === 'stop' && !stopWords.includes(val)) stopWords.unshift(val);
+            if (type === 'plus' && !plusWords.includes(val)) plusWords.unshift(val);
+            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            inp.value = '';
+            renderFilterTags();
             fetchVacancies();
         }
 
-        function formatSalary(sal) {
-            if (!sal) return 'З/п не указана';
-            const cur = sal.currency === 'RUR' ? '₽' : sal.currency;
-            if (sal.from && sal.to) return `${sal.from.toLocaleString('ru-RU')} – ${sal.to.toLocaleString('ru-RU')} ${cur}`;
-            if (sal.from) return `от ${sal.from.toLocaleString('ru-RU')} ${cur}`;
-            if (sal.to) return `до ${sal.to.toLocaleString('ru-RU')} ${cur}`;
-            return 'З/п не указана';
+        function removeTagWord(type, idx) {
+            if (type === 'stop') stopWords.splice(idx, 1);
+            else plusWords.splice(idx, 1);
+            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            renderFilterTags();
+            fetchVacancies();
+        }
+
+        function resetFilterTags() {
+            stopWords = [...DEF_STOP];
+            plusWords = [...DEF_PLUS];
+            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            renderFilterTags();
+            fetchVacancies();
+        }
+
+        function applyPreset(q) {
+            document.getElementById('q-text').value = q;
+            fetchVacancies();
+        }
+
+        function formatSalary(s) {
+            if (!s) return 'З/п не указана';
+            const c = s.currency === 'RUR' ? '₽' : s.currency;
+            if (s.from && s.to) return `${s.from.toLocaleString('ru-RU')} – ${s.to.toLocaleString('ru-RU')} ${c}`;
+            if (s.from) return `от ${s.from.toLocaleString('ru-RU')} ${c}`;
+            return `до ${s.to.toLocaleString('ru-RU')} ${c}`;
         }
 
         async function fetchVacancies() {
             const btn = document.getElementById('search-btn');
-            const status = document.getElementById('status-info');
+            const st = document.getElementById('status-info');
             const box = document.getElementById('results-box');
-
-            const text = document.getElementById('q-text').value.trim();
-            const exp = document.getElementById('q-exp').value;
             const minSal = parseInt(document.getElementById('q-salary').value || '0', 10);
-            const schedule = document.getElementById('q-schedule').value;
-
-            const stopWords = document.getElementById('q-stop').value
-                .toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
-            const plusWords = document.getElementById('q-plus').value
-                .toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+            const hideNoSal = document.getElementById('q-hide-nosal').checked;
+            const strict = document.getElementById('q-strict-skills').checked;
 
             btn.disabled = true;
-            btn.innerText = '⏳ Загружаем свежие вакансии с api.hh.ru...';
-            box.innerHTML = '';
+            btn.innerText = '⏳ Загрузка...';
 
             try {
-                // Запрашиваем 100 свежих вакансий по России (area=113)
-                const params = new URLSearchParams({
-                    text: text,
-                    area: '113',
-                    per_page: '100',
-                    order_by: 'publication_time'
-                });
-                if (exp !== 'any') params.set('experience', exp);
-                if (schedule === 'remote') params.set('schedule', 'remote');
+                const p = new URLSearchParams({ text: document.getElementById('q-text').value.trim(), area: '113', per_page: '100', order_by: 'publication_time' });
+                const exp = document.getElementById('q-exp').value;
+                if (exp !== 'any') p.set('experience', exp);
+                if (document.getElementById('q-schedule').value === 'remote') p.set('schedule', 'remote');
 
-                const hhUrl = 'https://' + 'api.hh.ru/vacancies?' + params.toString();
-                const proxyUrl = 'https://' + 'api.allorigins.win/raw?url=' + encodeURIComponent(hhUrl);
-                const resp = await fetch(proxyUrl);
-                if (!resp.ok) throw new Error('Ошибка загрузки: ' + resp.status);
+                const resp = await fetch('/api/vacancies?' + p.toString());
                 const data = await resp.json();
                 const items = data.items || [];
-
-                let filteredOutCount = 0;
-                const prepared = [];
+                let cut = 0;
+                const list = [];
 
                 items.forEach(v => {
-                    // 1. Проверка минимальной зарплаты (если зарплата указана)
+                    if (hideNoSal && !v.salary) { cut++; return; }
                     if (minSal > 0 && v.salary) {
-                        const salVal = v.salary.from || v.salary.to || 0;
-                        if (salVal > 0 && salVal < minSal && v.salary.currency === 'RUR') {
-                            filteredOutCount++;
-                            return;
-                        }
+                        const val = v.salary.from || v.salary.to || 0;
+                        if (val > 0 && val < minSal && v.salary.currency === 'RUR') { cut++; return; }
                     }
-
-                    const reqText = (v.snippet && v.snippet.requirement) ? v.snippet.requirement : '';
-                    const respText = (v.snippet && v.snippet.responsibility) ? v.snippet.responsibility : '';
-                    const fullLower = `${v.name} ${reqText} ${respText}`.toLowerCase().replace(/<[^>]+>/g, '');
-
-                    // 2. Жёсткий отсев по стоп-словам
-                    const hasStop = stopWords.some(sw => fullLower.includes(sw));
-                    if (hasStop) {
-                        filteredOutCount++;
-                        return;
-                    }
-
-                    // 3. Подсчёт баллов по плюс-словам
-                    const matchedPlus = plusWords.filter(pw => fullLower.includes(pw));
-                    prepared.push({
-                        ...v,
-                        cleanReq: reqText.replace(/<[^>]+>/g, ''),
-                        cleanResp: respText.replace(/<[^>]+>/g, ''),
-                        matchedPlus,
-                        score: matchedPlus.length
-                    });
+                    const req = (v.snippet && v.snippet.requirement) || '';
+                    const full = `${v.name} ${req}`.toLowerCase();
+                    if (stopWords.some(w => full.includes(w))) { cut++; return; }
+                    const hits = plusWords.filter(w => full.includes(w));
+                    if (strict && plusWords.length > 0 && hits.length === 0) { cut++; return; }
+                    list.push({ ...v, cleanReq: req, hits, score: hits.length });
                 });
 
-                // Сортируем: сначала вакансии с максимальным совпадением плюс-слов
-                prepared.sort((a, b) => b.score - a.score);
+                list.sort((a, b) => b.score - a.score);
+                st.innerText = `Загружено: ${items.length} • Отсеяно: ${cut} • Подходит: ${list.length}`;
 
-                status.innerText = `Загружено: ${items.length} • Отсеяно мусора: ${filteredOutCount} • Подходит: ${prepared.length}`;
-
-                if (prepared.length === 0) {
-                    box.innerHTML = '<div class="vac-card" style="text-align:center; color:var(--muted);">По заданным жёстким фильтрам вакансий не найдено. Попробуйте убрать часть стоп-слов или изменить запрос.</div>';
-                    return;
-                }
-
-                box.innerHTML = prepared.map(v => {
-                    const pubDate = v.published_at ? new Date(v.published_at).toLocaleDateString('ru-RU') : '';
-                    const safeTitle = v.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                    return `
-                        <div class="vac-card ${v.score >= 2 ? 'best' : ''}">
-                            <div class="vac-top">
-                                <a class="vac-title" href="${v.alternate_url}" target="_blank">${v.name}</a>
-                                <div class="vac-salary">${formatSalary(v.salary)}</div>
-                            </div>
-                            <div class="vac-meta">
-                                🏢 <b>${v.employer ? v.employer.name : 'Компания'}</b> &nbsp;•&nbsp; 📍 ${v.area ? v.area.name : ''} &nbsp;•&nbsp; 📅 ${pubDate}
-                            </div>
-                            ${v.matchedPlus.length > 0 ? `
-                                <div class="tags-row">
-                                    ${v.matchedPlus.map(t => `<span class="tag-good">✅ ${t}</span>`).join('')}
-                                </div>
-                            ` : ''}
-                            <div class="vac-snippet">
-                                ${v.cleanReq ? `<div><b>Требования:</b> ${v.cleanReq}</div>` : ''}
-                                ${v.cleanResp ? `<div style="margin-top:4px;"><b>Задачи:</b> ${v.cleanResp}</div>` : ''}
-                            </div>
-                            <div class="vac-actions">
-                                <a class="btn-open" href="${v.alternate_url}" target="_blank">🔗 Открыть на hh.ru</a>
-                                <button class="btn-cover" onclick="copyCoverLetter('${safeTitle}', this)">📋 Скопировать отклик под эту вакансию</button>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-            } catch (err) {
-                status.innerText = 'Ошибка загрузки';
-                box.innerHTML = `<div class="vac-card" style="color:#ff8a80;">Не удалось загрузить вакансии: ${err.message}</div>`;
+                box.innerHTML = list.length ? list.map(v => {
+                    const safeT = v.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    return `<div class="vac-card ${v.score >= 2 ? 'best' : ''}">
+                        <div class="vac-top"><a class="vac-title" href="${v.alternate_url}" target="_blank">${v.name}</a><div class="vac-salary">${formatSalary(v.salary)}</div></div>
+                        <div class="vac-meta">🏢 <b>${v.employer ? v.employer.name : ''}</b> • 📍 ${v.area ? v.area.name : ''}</div>
+                        ${v.hits.length ? `<div class="tags-row">${v.hits.map(t => `<span class="tag-good">✅ ${t}</span>`).join('')}</div>` : ''}
+                        <div class="vac-snippet">${v.cleanReq}</div>
+                        <div class="vac-actions"><a class="btn-open" href="${v.alternate_url}" target="_blank">🔗 Открыть на hh.ru</a><button class="btn-cover" onclick="copyCoverLetter('${safeT}', this)">📋 Скопировать отклик</button></div>
+                    </div>`;
+                }).join('') : '<div class="vac-card" style="text-align:center;color:#888;">Ничего не найдено по строгим фильтрам.</div>';
+            } catch (e) {
+                st.innerText = 'Ошибка';
+                box.innerHTML = `<div class="vac-card" style="color:#ff8a80;">${e.message}</div>`;
             } finally {
-                btn.disabled = false;
-                btn.innerText = '🔍 Найти и отфильтровать вакансии на hh.ru';
+                let sec = 4;
+                btn.innerText = `⏳ Защита от лимитов (${sec} с)...`;
+                const cd = setInterval(() => {
+                    sec--;
+                    if (sec > 0) btn.innerText = `⏳ Защита от лимитов (${sec} с)...`;
+                    else { clearInterval(cd); btn.disabled = false; btn.innerText = '🔍 Найти и отфильтровать вакансии'; }
+                }, 1000);
             }
         }
 
-        function copyCoverLetter(vacTitle, btn) {
-            const letter = `Здравствуйте! Меня заинтересовала вакансия «${vacTitle}».\n\n` +
-                `У меня 6+ лет опыта в производственном контроле качества (ОТК, ЧПУ) и технической поддержке (МТС), а также сертификат бизнес-аналитика 1С (ASTON). Сейчас я целенаправленно перехожу в IT и уже создал 4 рабочих пет-проекта на Python и JavaScript, которые автоматизируют реальные задачи из моего опыта:\n` +
-                `— Генератор заключений ОТК в Word с электронной подписью: https://hyperfasttravel-stack.github.io/otk-doc-generator/` +
-                `— Умный поиск по базе знаний техподдержки (стемминг + синонимы): https://hyperfasttravel-stack.github.io/support-kb-search/` +
-                `— Интерактивная карта с GPS-навигатором, Supabase и облачным ботом на Python: https://hyperfasttravel-stack.github.io/fast_travel_map2.0/` +
-                `Умею глубоко погружаться в бизнес-процессы, быстро собирать рабочие прототипы с помощью Python, JS и AI-инструментов и доводить задачи до результата. Буду рад пообщаться на собеседовании и обсудить задачи вашей команды!`;
-
-            navigator.clipboard.writeText(letter);
-            const old = btn.innerText;
-            btn.innerText = '✅ Письмо скопировано!';
-            setTimeout(() => { btn.innerText = old; }, 2000);
+        function copyCoverLetter(t, btn) {
+            const u = 'https://' + 'hyperfasttravel-stack.github.io/';
+            const msg = `Здравствуйте! Меня заинтересовала вакансия «${t}».\n\nУ меня 6+ лет опыта в контроле качества (ОТК, ЧПУ) и техподдержке (МТС), сертификат бизнес-аналитика 1С (ASTON). Создал 5 рабочих пет-проектов на Python и JS:\n— Генератор актов ОТК в Word: ${u}otk-doc-generator/\n— Умный поиск по базе знаний: ${u}support-kb-search/\n— Карта с GPS, Supabase и Python-ботом: ${u}fast_travel_map2.0/\n\nБуду рад пообщаться на собеседовании!`;
+            navigator.clipboard.writeText(msg);
+            btn.innerText = '✅ Скопировано!';
+            setTimeout(() => btn.innerText = '📋 Скопировать отклик', 2000);
         }
 
+        renderFilterTags();
         fetchVacancies();
     </script>
 </body>
