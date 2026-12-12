@@ -29,11 +29,12 @@
 
 ## 🚀 Как запустить локально
 1. Клонируйте репозиторий:
-   ```bash
-   git clone https://github.com/hyperfasttravel-stack/hh-smart-filter/tree/main
-   ```
+  
+   git clone
+   https://github.com/hyperfasttravel-stack/hh-smart-filter/tree/main
+   
 2. Запустите Python-сервер (не требует установки сторонних библиотек):
-   ```bash
+   
    python app.py
-   ```
+   
 3. Откройте в браузере `http://localhost:8000`.
