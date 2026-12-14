@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HH Smart Filter | Умный подбор удалённых вакансий</title>
+    <style>
+        :root {
+            --bg: #0e1116;
+            --card: #161b24;
+            --border: #2a3344;
+            --red: #d6001c;
+            --accent: #00d4ff;
+            --green: #00e676;
+            --text: #f0f4f8;
+            --muted: #8f9eb3;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0 0 50px 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        }
+        .topbar {
+            background: #131822;
+            border-bottom: 1px solid var(--border);
+            padding: 14px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .brand { font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+        .hh-badge { background: var(--red); color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 12px; font-weight: 900; }
+
+        .wrap { max-width: 920px; margin: 18px auto; padding: 0 16px; }
+        .filter-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        input, select {
+            width: 100%; padding: 10px 12px; border-radius: 8px;
+            border: 1px solid var(--border); background: #0d1117; color: #fff; font-size: 13.5px;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+        .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .preset-btn {
+            background: rgba(0, 212, 255, 0.12);
+            border: 1px solid rgba(0, 212, 255, 0.4);
+            color: var(--accent);
+            padding: 5px 10px; border-radius: 20px; font-size: 12px; cursor: pointer;
+        }
+        .preset-btn:hover { background: rgba(0, 212, 255, 0.25); }
+
+        .btn-search {
+            width: 100%; padding: 13px; border-radius: 10px; border: none;
+            background: linear-gradient(135deg, #d6001c, #990014);
+            color: #fff; font-weight: 800; font-size: 15px; cursor: pointer;
+        }
+        .btn-search:disabled { opacity: 0.5; cursor: wait; }
+
+        .vac-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+        }
+        .vac-card.best { border-color: var(--green); box-shadow: 0 0 16px rgba(0,230,118,0.15); }
+        .vac-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .vac-title { font-size: 16.5px; font-weight: 800; color: #fff; text-decoration: none; }
+        .vac-title:hover { color: var(--accent); }
+        .vac-salary { font-weight: 800; color: var(--green); white-space: nowrap; font-size: 15px; }
+        .vac-meta { font-size: 12.5px; color: var(--muted); margin: 5px 0 8px 0; }
+        .vac-snippet { font-size: 13px; line-height: 1.45; color: #cfd8e3; margin-bottom: 10px; }
+        .tags-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+        .tag-good { background: rgba(0,230,118,0.14); border: 1px solid rgba(0,230,118,0.4); color: #69f0ae; font-size: 11px; padding: 2px 7px; border-radius: 5px; }
+        .vac-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-open { background: #1e293b; color: #fff; text-decoration: none; padding: 7px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--border); }
+        .btn-cover { background: rgba(0,212,255,0.16); color: var(--accent); border: 1px solid var(--accent); padding: 7px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+        .vac-card.viewed { opacity: 0.55; border-color: #1e2634; }
+        .badge-viewed { background: rgba(143, 158, 179, 0.16); border: 1px solid rgba(143, 158, 179, 0.35); color: #cbd5e1; font-size: 11px; padding: 2px 7px; border-radius: 5px; }
+        .btn-view { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 7px 10px; border-radius: 7px; font-size: 12px; cursor: pointer; }
+        .btn-view:hover { color: #fff; border-color: var(--accent); }
+        .chk-label { display: flex; align-items: center; gap: 6px; margin-top: 6px; cursor: pointer; color: #cbd5e1; }
+        .chk-label input { width: auto; accent-color: #00d4ff; }
+        .tag-box { background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+        .tag-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .tag-input-row { display: flex; gap: 5px; margin-bottom: 8px; }
+        .tag-input-row input { padding: 6px 10px; font-size: 12.5px; }
+        .tag-list { display: flex; flex-wrap: wrap; gap: 5px; max-height: 95px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+    <div class="topbar">
+        <div class="brand"><span class="hh-badge">hh API</span> Умный фильтр вакансий</div>
+        <div id="status-info" style="font-size:12px; color:var(--muted);">Готов к поиску</div>
+    </div>
+
+    <div class="wrap">
+        <div class="filter-panel">
+            <div class="presets">
+                <span style="font-size:12px; color:var(--muted); align-self:center;">Быстрые пресеты:</span>
+                <button class="preset-btn" onclick="applyPreset('автоматизация ИИ')">🤖 Автоматизация и ИИ</button>
+                <button class="preset-btn" onclick="applyPreset('junior python')">🐍 Junior Python</button>
+                <button class="preset-btn" onclick="applyPreset('инженер технической поддержки')">🛠 Техподдержка L2</button>
+                <button class="preset-btn" onclick="applyPreset('младший аналитик 1с')">📊 Аналитик 1С / Бизнес</button>
+            </div>
+
+            <div class="grid-2">
+                <div>
+                    <label>Поисковый запрос (должность / слова):</label>
+                    <input type="text" id="q-text" value="автоматизация ИИ">
+                </div>
+                <div>
+                    <label>Опыт работы (строго по API hh.ru):</label>
+                    <select id="q-exp">
+                        <option value="noExperience">Без опыта</option>
+                        <option value="between1And3" selected>От 1 года до 3 лет (вкл. Junior)</option>
+                        <option value="any">Любой опыт</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div>
+                    <label>Минимальная зарплата (₽):</label>
+                    <input type="number" id="q-salary" value="45000" step="5000">
+                    <label class="chk-label">
+                        <input type="checkbox" id="q-hide-nosal" onchange="fetchVacancies()">
+                        Скрывать вакансии, где З/П не указана
+                    </label>
+                    <label class="chk-label">
+                        <input type="checkbox" id="q-hide-viewed" onchange="fetchVacancies()">
+                        Скрывать уже просмотренные вакансии
+                    </label>
+                </div>
+                <div>
+                    <label>Формат работы:</label>
+                    <select id="q-schedule">
+                        <option value="remote" selected>Только удалённая работа</option>
+                        <option value="any">Любой формат</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="tag-box">
+                    <div class="tag-box-head">
+                        <label style="margin:0; color:#ff8a80; font-weight:bold;">⛔ Стоп-слова (исключать):</label>
+                        <span onclick="resetFilterTags()" style="font-size:11px; color:var(--accent); cursor:pointer;">Сбросить всё</span>
+                    </div>
+                    <div class="tag-input-row">
+                        <input type="text" id="new-stop-inp" placeholder="Добавить стоп-слово..." onkeydown="if(event.key==='Enter') addTagWord('stop')">
+                        <button type="button" onclick="addTagWord('stop')" style="background:rgba(214,0,28,0.25); border:1px solid var(--red); color:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-weight:bold;">+</button>
+                    </div>
+                    <div id="stop-tags-box" class="tag-list"></div>
+                </div>
+
+                <div class="tag-box">
+                    <div class="tag-box-head">
+                        <label style="margin:0; color:#69f0ae; font-weight:bold;">✅ Мои навыки (обязательно в вакансии):</label>
+                        <label style="margin:0; font-size:11px; color:#cbd5e1; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                            <input type="checkbox" id="q-strict-skills" checked style="width:auto; accent-color:#00e676;" onchange="fetchVacancies()"> Строго
+                        </label>
+                    </div>
+                    <div class="tag-input-row">
+                        <input type="text" id="new-plus-inp" placeholder="Добавить мой навык..." onkeydown="if(event.key==='Enter') addTagWord('plus')">
+                        <button type="button" onclick="addTagWord('plus')" style="background:rgba(0,230,118,0.2); border:1px solid var(--green); color:#69f0ae; border-radius:7px; padding:0 12px; cursor:pointer; font-weight:bold;">+</button>
+                    </div>
+                    <div id="plus-tags-box" class="tag-list"></div>
+                </div>
+            </div>
+
+            <button class="btn-search" id="search-btn" onclick="fetchVacancies()">🔍 Найти и отфильтровать вакансии</button>
+        </div>
+
+        <div id="results-box"></div>
+    </div>
+    <script>
+        const DEF_STOP = ["senior","lead","руководитель","директор","операционный","от 3 лет","от 5 лет","холодные звонки","продажам","продавец","smm","маркетолог","таргетолог","копирайтер","дизайнер","бухгалтер","логист","вэд","амбассадор","маркетплейс","вб","wb","ozon","озон","курьер","водитель","вахта","колл-центра"];
+        const DEF_PLUS = ["автоматизац","нейросет","искусственный интеллект","llm","gpt","python","fastapi","бот","junior","ассистент","стажер","обучение","наставник","n8n","make","таблиц","sql","api","интеграц","аналитик","поддержк","1с"];
+
+        let stopWords = JSON.parse(localStorage.getItem('hh_stop_v3') || 'null') || [...DEF_STOP];
+        let plusWords = JSON.parse(localStorage.getItem('hh_plus_v3') || 'null') || [...DEF_PLUS];
+        let viewedIds = new Set(JSON.parse(localStorage.getItem('hh_viewed_ids') || '[]'));
+
+        function saveViewed() {
+            localStorage.setItem('hh_viewed_ids', JSON.stringify([...viewedIds]));
+        }
+
+        function renderFilterTags() {
+            document.getElementById('stop-tags-box').innerHTML = stopWords.map((w, i) =>
+                `<span style="background:rgba(214,0,28,0.2);border:1px solid #d6001c;color:#ffab91;font-size:11px;padding:2px 7px;border-radius:6px;">${w} <b onclick="removeTagWord('stop',${i})" style="cursor:pointer;color:#fff;">×</b></span>`
+            ).join('');
+            document.getElementById('plus-tags-box').innerHTML = plusWords.map((w, i) =>
+                `<span style="background:rgba(0,230,118,0.15);border:1px solid #00e676;color:#69f0ae;font-size:11px;padding:2px 7px;border-radius:6px;">${w} <b onclick="removeTagWord('plus',${i})" style="cursor:pointer;color:#fff;">×</b></span>`
+            ).join('');
+        }
+
+        function addTagWord(type) {
+            const inp = document.getElementById(type === 'stop' ? 'new-stop-inp' : 'new-plus-inp');
+            const val = (inp.value || '').trim().toLowerCase();
+            if (!val) return;
+            if (type === 'stop' && !stopWords.includes(val)) stopWords.unshift(val);
+            if (type === 'plus' && !plusWords.includes(val)) plusWords.unshift(val);
+            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            inp.value = '';
+            renderFilterTags();
+            fetchVacancies();
+        }
+
+        function removeTagWord(type, idx) {
+            if (type === 'stop') stopWords.splice(idx, 1);
+            else plusWords.splice(idx, 1);
+            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            renderFilterTags();
+            fetchVacancies();
+        }
+
+        function resetFilterTags() {
+            stopWords = [...DEF_STOP];
+            plusWords = [...DEF_PLUS];
+            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            renderFilterTags();
+            fetchVacancies();
+        }
+
+        function applyPreset(q) {
+            document.getElementById('q-text').value = q;
+            fetchVacancies();
+        }
+async function fetchWithRetry(url, retries = 3, delay = 1500) {
+    for (let i = 0; i < retries; i++) {
+        try {
+            const resp = await fetch(url);
+            if (resp.ok) return resp;
+            if (resp.status >= 500 && i < retries - 1) {
+                await new Promise(r => setTimeout(r, delay * (i + 1)));
+                continue;
+            }
+            return resp;
+        } catch (e) {
+            if (i === retries - 1) throw e;
+            await new Promise(r => setTimeout(r, delay * (i + 1)));
+        }
+    }
+}
+        function formatSalary(s) {
+            if (!s) return 'З/п не указана';
+            const c = s.currency === 'RUR' ? '₽' : s.currency;
+            if (s.from && s.to) return `${s.from.toLocaleString('ru-RU')} – ${s.to.toLocaleString('ru-RU')} ${c}`;
+            if (s.from) return `от ${s.from.toLocaleString('ru-RU')} ${c}`;
+            return `до ${s.to.toLocaleString('ru-RU')} ${c}`;
+        }
+        function markAsViewed(id, el) {
+            const strId = String(id);
+            if (!viewedIds.has(strId)) {
+                viewedIds.add(strId);
+                saveViewed();
+            }
+            const card = el ? el.closest('.vac-card') : document.getElementById(`vac-${strId}`);
+            if (card) {
+                card.classList.add('viewed');
+                const badge = card.querySelector('.badge-viewed');
+                if (badge) badge.style.display = 'inline-block';
+                const vBtn = card.querySelector('.btn-view');
+                if (vBtn) vBtn.innerText = '👁 Снять отметку';
+            }
+        }
+
+        function toggleViewed(id) {
+            const strId = String(id);
+            const card = document.getElementById(`vac-${strId}`);
+            if (viewedIds.has(strId)) {
+                viewedIds.delete(strId);
+                if (card) {
+                    card.classList.remove('viewed');
+                    const badge = card.querySelector('.badge-viewed');
+                    if (badge) badge.style.display = 'none';
+                    const vBtn = card.querySelector('.btn-view');
+                    if (vBtn) vBtn.innerText = '👁 Просмотрено';
+                }
+            } else {
+                markAsViewed(strId, null);
+            }
+            saveViewed();
+        }
+
+        function copyCoverLetter(title, btn) {
+            const text = `Здравствуйте!\n\nЗаинтересовала ваша вакансия «${title}». ` +
+                `У меня есть практический опыт в автоматизации процессов, работе с API и интеграциями, ` +
+                `а также базовые навыки Python и SQL. Готов быстро включиться в задачи и учиться новому.\n\n` +
+                `Буду рад обсудить детали на собеседовании.\n\nС уважением, [Ваше имя]`;
+            const done = () => {
+                const old = btn.innerText;
+                btn.innerText = '✅ Скопировано';
+                setTimeout(() => { btn.innerText = old; }, 1500);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+            } else {
+                fallbackCopy(text, done);
+            }
+        }
+
+        function fallbackCopy(text, cb) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            cb();
+        }
+
+        async function fetchVacancies() {
+            const btn = document.getElementById('search-btn');
+            const st = document.getElementById('status-info');
+            const box = document.getElementById('results-box');
+            const minSal = parseInt(document.getElementById('q-salary').value || '0', 10);
+            const hideNoSal = document.getElementById('q-hide-nosal').checked;
+            const hideViewed = document.getElementById('q-hide-viewed').checked;
+            const strict = document.getElementById('q-strict-skills').checked;
+
+            btn.disabled = true;
+            btn.innerText = '⏳ Загрузка...';
+
+            try {
+                const p = new URLSearchParams({
+                    text: document.getElementById('q-text').value.trim(),
+                    area: '113',
+                    per_page: '100',
+                    order_by: 'publication_time'
+                });
+                const exp = document.getElementById('q-exp').value;
+                if (exp !== 'any') p.set('experience', exp);
+                if (document.getElementById('q-schedule').value === 'remote') p.set('schedule', 'remote');
+
+                const resp = await fetchWithRetry('/api/vacancies?' + p.toString());
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const data = await resp.json();
+                const items = data.items || [];
+                let cut = 0;
+                const list = [];
+
+                items.forEach(v => {
+                    const strId = String(v.id || v.alternate_url);
+                    const isViewed = viewedIds.has(strId);
+                    if (hideViewed && isViewed) { cut++; return; }
+                    if (hideNoSal && !v.salary) { cut++; return; }
+                    if (minSal > 0 && v.salary) {
+                        const val = v.salary.from || v.salary.to || 0;
+                        if (val > 0 && val < minSal && v.salary.currency === 'RUR') { cut++; return; }
+                    }
+                    const req = (v.snippet && v.snippet.requirement) || '';
+                    const full = `${v.name} ${req}`.toLowerCase();
+                    if (stopWords.some(w => full.includes(w))) { cut++; return; }
+                    const hits = plusWords.filter(w => full.includes(w));
+                    if (strict && plusWords.length > 0 && hits.length === 0) { cut++; return; }
+                    list.push({ ...v, strId, isViewed, cleanReq: req, hits, score: hits.length });
+                });
+
+                list.sort((a, b) => b.score - a.score);
+                st.innerText = `Загружено: ${items.length} • Отсеяно: ${cut} • Подходит: ${list.length} (Просмотрено всего: ${viewedIds.size})`;
+                box.innerHTML = list.length ? list.map(v => {
+                    const safeT = v.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeId = v.strId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                    return `<div id="vac-${v.strId}" class="vac-card ${v.score >= 2 ? 'best' : ''} ${v.isViewed ? 'viewed' : ''}">
+                        <div class="vac-top">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <a class="vac-title" href="${v.alternate_url}" target="_blank" rel="noopener" onclick="markAsViewed('${safeId}', this)">${v.name}</a>
+                                <span class="badge-viewed" style="display:${v.isViewed ? 'inline-block' : 'none'};">👁 Просмотрено</span>
+                            </div>
+                            <div class="vac-salary">${formatSalary(v.salary)}</div>
+                        </div>
+                        <div class="vac-meta">🏢 <b>${v.employer ? v.employer.name : ''}</b> • 📍 ${v.area ? v.area.name : ''}</div>
+                        ${v.hits.length ? `<div class="tags-row">${v.hits.map(t => `<span class="tag-good">✅ ${t}</span>`).join('')}</div>` : ''}
+                        <div class="vac-snippet">${v.cleanReq}</div>
+                        <div class="vac-actions">
+                            <a class="btn-open" href="${v.alternate_url}" target="_blank" rel="noopener" onclick="markAsViewed('${safeId}', this)">🔗 Открыть на hh.ru</a>
+                            <button class="btn-cover" onclick="copyCoverLetter('${safeT}', this)">📋 Скопировать отклик</button>
+                            <button class="btn-view" onclick="toggleViewed('${safeId}')">${v.isViewed ? '👁 Снять отметку' : '👁 Просмотрено'}</button>
+                        </div>
+                    </div>`;
+                }).join('') : '<div class="vac-card" style="text-align:center;color:#888;">Ничего не найдено по строгим фильтрам.</div>';
+            } catch (e) {
+                st.innerText = 'Ошибка';
+                box.innerHTML = `<div class="vac-card" style="color:#ff8a80;">${e.message}</div>`;
+            } finally {
+                let sec = 4;
+                btn.innerText = `⏳ Защита от лимитов (${sec} с)...`;
+                const cd = setInterval(() => {
+                    sec--;
+                    if (sec > 0) {
+                        btn.innerText = `⏳ Защита от лимитов (${sec} с)...`;
+                    } else {
+                        clearInterval(cd);
+                        btn.disabled = false;
+                        btn.innerText = '🔍 Найти и отфильтровать вакансии';
+                    }
+                }, 1000);
+            }
+        }
+
+        renderFilterTags();
+        fetchVacancies();
+    </script>
+</body>
+</html>
