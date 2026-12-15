@@ -24,13 +24,29 @@ class HHSmartHandler(SimpleHTTPRequestHandler):
 
             params_dict = dict(p.split('=', 1) for p in clean_q.split('&') if '=' in p)
             base_text = urllib.request.unquote(params_dict.get('text', ''))
+            # Выбранные навыки (мультивыбор 1-4 чипа из интерфейса), приходят через |
+            skills_raw = urllib.request.unquote(params_dict.pop('skills', '')) if 'skills' in params_dict else ''
+            skills = [s.strip() for s in skills_raw.split('|') if s.strip()]
+
             sub_queries = [urllib.request.quote(base_text)]
             if len(base_text.split()) >= 2:
                 for w in base_text.split():
                     if len(w) >= 2 and w.lower() not in ('и', 'в', 'на', 'по'):
                         sub_queries.append(urllib.request.quote(w))
+            elif skills:
+                # Запрос короткий/пустой, но выбраны навыки → строим семантические ветки по каждому навыку
+                for s in skills:
+                    sub_queries.append(urllib.request.quote(s))
             else:
                 sub_queries.extend([urllib.request.quote('автоматизация'), urllib.request.quote('python'), urllib.request.quote('аналитик')])
+
+            # Если есть и запрос из слов, и выбранные навыки — добавляем ветки по навыкам
+            # (каждая ветка = отдельный RSS-запрос hh, точность внутри ветки не страдает)
+            if skills and len(sub_queries) < 4:
+                for s in skills:
+                    q_s = urllib.request.quote(s)
+                    if q_s not in sub_queries:
+                        sub_queries.append(q_s)
 
             all_items = []
             seen_links = set()

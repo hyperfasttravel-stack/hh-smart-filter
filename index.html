@@ -58,6 +58,26 @@
             padding: 5px 10px; border-radius: 20px; font-size: 12px; cursor: pointer;
         }
         .preset-btn:hover { background: rgba(0, 212, 255, 0.25); }
+        /* Чекбоксы-навыки (мультивыбор) */
+        .skill-chip { position: relative; display: inline-flex; }
+        .skill-chip input[type="checkbox"] {
+            position: absolute; opacity: 0; width: 100%; height: 100%; left: 0; top: 0; cursor: pointer; margin: 0;
+        }
+        .skill-chip span {
+            background: #0d1117;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 5px 10px; border-radius: 20px; font-size: 12px; pointer-events: none;
+            transition: all .15s ease; white-space: nowrap;
+        }
+        .skill-chip:hover span { border-color: var(--accent); color: #fff; }
+        .skill-chip input:checked + span {
+            background: rgba(0, 230, 118, 0.15);
+            border-color: var(--green);
+            color: #69f0ae; font-weight: 700;
+        }
+        .skills-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+        .skills-hint { font-size: 11px; color: var(--muted); margin-left: 4px; }
 
         .btn-search {
             width: 100%; padding: 13px; border-radius: 10px; border: none;
@@ -115,6 +135,15 @@
                 <button class="preset-btn" onclick="applyPreset('младший аналитик 1с')">📊 Аналитик 1С / Бизнес</button>
             </div>
 
+            <div class="skills-row">
+                <span style="font-size:12px; color:var(--muted);">Мои навыки (можно несколько):</span>
+                <label class="skill-chip"><input type="checkbox" class="skill-chk" value="автоматизация" onchange="onSkillToggle()"><span>⚙️ Автоматизация</span></label>
+                <label class="skill-chip"><input type="checkbox" class="skill-chk" value="python" onchange="onSkillToggle()"><span>🐍 Python</span></label>
+                <label class="skill-chip"><input type="checkbox" class="skill-chk" value="техническая поддержка" onchange="onSkillToggle()"><span>🛠 Тех. поддержка</span></label>
+                <label class="skill-chip"><input type="checkbox" class="skill-chk" value="аналитик" onchange="onSkillToggle()"><span>📊 Аналитик</span></label>
+                <span class="skills-hint" id="skills-count"></span>
+            </div>
+
             <div class="grid-2">
                 <div>
                     <label>Поисковый запрос (должность / слова):</label>
@@ -141,6 +170,10 @@
                     <label class="chk-label">
                         <input type="checkbox" id="q-hide-viewed" onchange="fetchVacancies()">
                         Скрывать уже просмотренные вакансии
+                    </label>
+                    <label class="chk-label">
+                        <input type="checkbox" id="q-autoview" checked>
+                        Авто-отметка «просмотрено» при открытии (ЛКМ / ПКМ → «Открыть ссылку в новой вкладке»)
                     </label>
                 </div>
                 <div>
@@ -192,9 +225,59 @@
         let stopWords = JSON.parse(localStorage.getItem('hh_stop_v3') || 'null') || [...DEF_STOP];
         let plusWords = JSON.parse(localStorage.getItem('hh_plus_v3') || 'null') || [...DEF_PLUS];
         let viewedIds = new Set(JSON.parse(localStorage.getItem('hh_viewed_ids') || '[]'));
+        let selectedSkills = JSON.parse(localStorage.getItem('hh_skills_v1') || '[]');
+        let autoViewOnOpen = localStorage.getItem('hh_autoview') !== '0';
+
+        // --- Чекбокс «Авто-отметка при открытии» (восстановление из localStorage) ---
+        const autoViewChk = document.getElementById('q-autoview');
+        autoViewChk.checked = autoViewOnOpen;
+        autoViewChk.addEventListener('change', () => {
+            autoViewOnOpen = autoViewChk.checked;
+            localStorage.setItem('hh_autoview', autoViewOnOpen ? '1' : '0');
+        });
 
         function saveViewed() {
             localStorage.setItem('hh_viewed_ids', JSON.stringify([...viewedIds]));
+        }
+
+        // --- Мультивыбор навыков (можно 1, 2, 3 или 4 сразу) ---
+        function getSelectedSkills() {
+            return [...document.querySelectorAll('.skill-chk:checked')].map(c => c.value);
+        }
+
+        function onSkillToggle() {
+            selectedSkills = getSelectedSkills();
+            localStorage.setItem('hh_skills_v1', JSON.stringify(selectedSkills));
+            updateSkillsHint();
+            fetchVacancies();
+        }
+
+        function updateSkillsHint() {
+            const n = document.querySelectorAll('.skill-chk:checked').length;
+            document.getElementById('skills-count').innerText = n > 1 ? `выбрано: ${n} навыка(ов)` : '';
+        }
+
+        function restoreSkillChecks() {
+            document.querySelectorAll('.skill-chk').forEach(c => { c.checked = selectedSkills.includes(c.value); });
+            updateSkillsHint();
+        }
+
+        // --- Авто-отметка «просмотрено» при открытии вакансии в новой вкладке ---
+        // ЛКМ ловится через click; ПКМ → «Открыть ссылку в новой вкладке» через contextmenu
+        // (браузер не даёт отследить сам факт открытия, поэтому отмечаем в момент вызова меню —
+        //  это надёжнее всего; отметку всегда можно снять кнопкой «👁 Снять отметку»).
+        function attachAutoView(root) {
+            root.querySelectorAll('a[data-vac-id]').forEach(a => {
+                if (a.dataset.autoviewBound === '1') return;
+                a.dataset.autoviewBound = '1';
+                const handler = () => {
+                    if (document.getElementById('q-autoview').checked) {
+                        markAsViewed(a.dataset.vacId, a);
+                    }
+                };
+                a.addEventListener('click', handler);
+                a.addEventListener('contextmenu', handler);
+            });
         }
 
         function renderFilterTags() {
@@ -241,6 +324,26 @@
             document.getElementById('q-text').value = q;
             fetchVacancies();
         }
+
+        // --- Точная авто-отметка при ПКМ → «Открыть ссылку в новой вкладке» ---
+        // Браузер не даёт JS узнать о выборе пункта контекстного меню, поэтому используем
+        // экспериментальный Web Extension API (доступен только в Chrome/Edge и только через
+        // флаг "Позволить доступ к расширениям" на localhost). Если его нет — работает
+        // запасной вариант: отметка в момент открытия контекстного меню (см. attachAutoView).
+        try {
+            if (typeof chrome !== 'undefined' && chrome.permissions && chrome.extension) {
+                chrome.permissions.request({ permissions: ['tabs'] }, (granted) => {
+                    if (!granted || typeof chrome.tabs === 'undefined') return;
+                    chrome.tabs.onCreated.addListener((tab) => {
+                        const url = tab.url || tab.pendingUrl || '';
+                        if (!url || !url.startsWith('http')) return;
+                        document.querySelectorAll(`a[data-vac-id][href="${CSS.escape(url)}"]`).forEach(a => {
+                            markAsViewed(a.dataset.vacId, a);
+                        });
+                    });
+                });
+            }
+        } catch (e) { /* API недоступен — тихо работаем через contextmenu */ }
 async function fetchWithRetry(url, retries = 3, delay = 1500) {
     for (let i = 0; i < retries; i++) {
         try {
@@ -277,6 +380,11 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                 if (badge) badge.style.display = 'inline-block';
                 const vBtn = card.querySelector('.btn-view');
                 if (vBtn) vBtn.innerText = '👁 Снять отметку';
+                // Если включено «Скрывать просмотренные» — убираем карточку из выдачи
+                const hideChk = document.getElementById('q-hide-viewed');
+                if (hideChk && hideChk.checked) {
+                    setTimeout(() => { try { fetchVacancies(); } catch (e) {} }, 350);
+                }
             }
         }
 
@@ -340,6 +448,7 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
             btn.innerText = '⏳ Загрузка...';
 
             try {
+                selectedSkills = getSelectedSkills();
                 const p = new URLSearchParams({
                     text: document.getElementById('q-text').value.trim(),
                     area: '113',
@@ -349,6 +458,8 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                 const exp = document.getElementById('q-exp').value;
                 if (exp !== 'any') p.set('experience', exp);
                 if (document.getElementById('q-schedule').value === 'remote') p.set('schedule', 'remote');
+                // Передаём выбранные навыки на бэкенд — он строит поисковые ветки по КАЖДОМУ навыку
+                if (selectedSkills.length > 0) p.set('skills', selectedSkills.join('|'));
 
                 const resp = await fetchWithRetry('/api/vacancies?' + p.toString());
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -356,6 +467,12 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                 const items = data.items || [];
                 let cut = 0;
                 const list = [];
+
+                // --- Мультивыбор навыков: 1–4 чипа можно одновременно ---
+                // Точность НЕ ломается: в строгом режиме вакансия обязана содержать ВСЕ выбранные
+                // навыки (AND), а не «хоть один» (OR). Так выдача остаётся релевантной даже при 2+ навыках.
+                const skillStems = { "автоматизация": ["автоматизац", "автоматизир"], "python": ["python", "питон"], "техническая поддержка": ["поддержк", "support desk", "техподдерж"], "аналитик": ["аналитик", "анализ данных"] };
+                const activeSkillSets = selectedSkills.map(s => skillStems[s] || [s.toLowerCase()]);
 
                 items.forEach(v => {
                     const strId = String(v.id || v.alternate_url);
@@ -368,10 +485,26 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                     }
                     const req = (v.snippet && v.snippet.requirement) || '';
                     const full = `${v.name} ${req}`.toLowerCase();
+                    const nameLow = (v.name || '').toLowerCase();
                     if (stopWords.some(w => full.includes(w))) { cut++; return; }
+
+                    // Релевантность выбранным навыкам: AND-проверка в строгом режиме
+                    let skillsOk = true;
+                    let skillScore = 0;
+                    for (const stems of activeSkillSets) {
+                        const hit = stems.some(st => full.includes(st));
+                        if (hit) {
+                            skillScore += nameLow.includes(stems.find(st => full.includes(st))) ? 2 : 1; // навык в названии — сильнее
+                        } else if (strict && activeSkillSets.length > 0) {
+                            skillsOk = false; // выбрано N навыков → вакансия должна содержать все N
+                        }
+                    }
+                    if (strict && activeSkillSets.length > 0 && !skillsOk) { cut++; return; }
+
                     const hits = plusWords.filter(w => full.includes(w));
-                    if (strict && plusWords.length > 0 && hits.length === 0) { cut++; return; }
-                    list.push({ ...v, strId, isViewed, cleanReq: req, hits, score: hits.length });
+                    if (strict && activeSkillSets.length === 0 && plusWords.length > 0 && hits.length === 0) { cut++; return; }
+                    const score = skillScore * 10 + hits.length; // приоритет — совпадение с выбранными навыками
+                    list.push({ ...v, strId, isViewed, cleanReq: req, hits, score });
                 });
 
                 list.sort((a, b) => b.score - a.score);
@@ -379,10 +512,10 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                 box.innerHTML = list.length ? list.map(v => {
                     const safeT = v.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                     const safeId = v.strId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-                    return `<div id="vac-${v.strId}" class="vac-card ${v.score >= 2 ? 'best' : ''} ${v.isViewed ? 'viewed' : ''}">
+                    return `<div id="vac-${v.strId}" class="vac-card ${v.score >= 20 ? 'best' : ''} ${v.isViewed ? 'viewed' : ''}">
                         <div class="vac-top">
                             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                <a class="vac-title" href="${v.alternate_url}" target="_blank" rel="noopener" onclick="markAsViewed('${safeId}', this)">${v.name}</a>
+                                <a class="vac-title" href="${v.alternate_url}" target="_blank" rel="noopener" data-vac-id="${v.strId}" onclick="markAsViewed('${safeId}', this)">${v.name}</a>
                                 <span class="badge-viewed" style="display:${v.isViewed ? 'inline-block' : 'none'};">👁 Просмотрено</span>
                             </div>
                             <div class="vac-salary">${formatSalary(v.salary)}</div>
@@ -391,12 +524,13 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                         ${v.hits.length ? `<div class="tags-row">${v.hits.map(t => `<span class="tag-good">✅ ${t}</span>`).join('')}</div>` : ''}
                         <div class="vac-snippet">${v.cleanReq}</div>
                         <div class="vac-actions">
-                            <a class="btn-open" href="${v.alternate_url}" target="_blank" rel="noopener" onclick="markAsViewed('${safeId}', this)">🔗 Открыть на hh.ru</a>
+                            <a class="btn-open" href="${v.alternate_url}" target="_blank" rel="noopener" data-vac-id="${v.strId}" onclick="markAsViewed('${safeId}', this)">🔗 Открыть на hh.ru</a>
                             <button class="btn-cover" onclick="copyCoverLetter('${safeT}', this)">📋 Скопировать отклик</button>
                             <button class="btn-view" onclick="toggleViewed('${safeId}')">${v.isViewed ? '👁 Снять отметку' : '👁 Просмотрено'}</button>
                         </div>
                     </div>`;
                 }).join('') : '<div class="vac-card" style="text-align:center;color:#888;">Ничего не найдено по строгим фильтрам.</div>';
+                attachAutoView(box);
             } catch (e) {
                 st.innerText = 'Ошибка';
                 box.innerHTML = `<div class="vac-card" style="color:#ff8a80;">${e.message}</div>`;
@@ -417,6 +551,7 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
         }
 
         renderFilterTags();
+        restoreSkillChecks();
         fetchVacancies();
     </script>
 </body>
