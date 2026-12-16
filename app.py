@@ -35,82 +35,102 @@ class HHSmartHandler(SimpleHTTPRequestHandler):
             all_items = []
             seen_links = set()
 
-            try:
-                for idx, sq in enumerate(sub_queries[:4]):
-                    params_dict['text'] = sq
-                    branch_q = '&'.join(f"{k}={v}" for k, v in params_dict.items())
-                    rss_url = "https://" + f"hh.ru/search/vacancy/rss?{branch_q}"
-                    req = urllib.request.Request(
-                        rss_url,
-                        headers={
-                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-                            'Accept': 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
-                            'Accept-Language': 'ru-RU,ru;q=0.9'
-                        }
-                    )
-                    if idx > 0:
-                        time.sleep(0.65)
-                    with urllib.request.urlopen(req, timeout=15, context=SSL_CTX) as resp:
-                        xml_bytes = resp.read()
+            errors = []
+            for idx, sq in enumerate(sub_queries[:4]):
+                params_dict['text'] = sq
+                branch_q = '&'.join(f"{k}={v}" for k, v in params_dict.items())
+                rss_url = "https://" + f"hh.ru/search/vacancy/rss?{branch_q}"
+                req = urllib.request.Request(
+                    rss_url,
+                    headers={
+                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+                        'Accept': 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+                        'Accept-Language': 'ru-RU,ru;q=0.9'
+                    }
+                )
+                if idx > 0:
+                    time.sleep(0.8)
 
+                xml_bytes = None
+                for attempt in range(3):
+                    try:
+                        with urllib.request.urlopen(req, timeout=15, context=SSL_CTX) as resp:
+                            xml_bytes = resp.read()
+                        break
+                    except Exception as req_err:
+                        if attempt == 2:
+                            errors.append(f"{sq}: {req_err}")
+                            print(f"⚠️ Подзапрос '{urllib.request.unquote(sq)}' не ответил: {req_err}")
+                        else:
+                            time.sleep(1.2 * (attempt + 1))
+
+                if not xml_bytes:
+                    continue
+
+                try:
                     root = ET.fromstring(xml_bytes)
-                    for item in root.findall('.//item'):
-                        link = (item.findtext('link') or '').strip()
-                        if link in seen_links:
-                            continue
-                        seen_links.add(link)
+                except Exception as xml_err:
+                    errors.append(f"XML {sq}: {xml_err}")
+                    continue
 
-                        title = (item.findtext('title') or '').strip()
-                        desc = (item.findtext('description') or '').strip()
-                        pub_date = (item.findtext('pubDate') or '').strip()
+                for item in root.findall('.//item'):
+                    link = (item.findtext('link') or '').strip()
+                    if link in seen_links:
+                        continue
+                    seen_links.add(link)
 
-                        clean_desc = re.sub(r'<[^>]+>', ' ', desc)
-                        clean_desc = re.sub(r'\s+', ' ', clean_desc).strip()
+                    title = (item.findtext('title') or '').strip()
+                    desc = (item.findtext('description') or '').strip()
+                    pub_date = (item.findtext('pubDate') or '').strip()
 
-                        emp_match = re.search(r'Вакансия компании:\s*(.+?)\s*(?:Создана:|Регион:|$)', clean_desc)
-                        employer_name = emp_match.group(1).strip() if emp_match else 'Компания на hh.ru'
+                    clean_desc = re.sub(r'<[^>]+>', ' ', desc)
+                    clean_desc = re.sub(r'\s+', ' ', clean_desc).strip()
 
-                        reg_match = re.search(r'Регион:\s*(.+?)\s*(?:Предполагаемый|Требования:|Обязанности:|$)', clean_desc)
-                        region_name = reg_match.group(1).strip() if reg_match else 'Россия'
+                    emp_match = re.search(r'Вакансия компании:\s*(.+?)\s*(?:Создана:|Регион:|$)', clean_desc)
+                    employer_name = emp_match.group(1).strip() if emp_match else 'Компания на hh.ru'
 
-                        sal_obj = None
-                        sal_match = re.search(r'дохода:\s*(?:от|до)?\s*(\d[\d\s]{2,10})\s*(?:–|-|до)?\s*(\d[\d\s]{2,10})?\s*(руб|₽|RUR|USD|EUR)', clean_desc, re.I)
-                        if sal_match:
-                            v_from = int(re.sub(r'\s+', '', sal_match.group(1)))
-                            v_to = int(re.sub(r'\s+', '', sal_match.group(2))) if sal_match.group(2) else None
-                            cur_raw = sal_match.group(3).upper()
-                            cur = 'RUR' if cur_raw in ('РУБ', '₽', 'RUR') else cur_raw
-                            sal_obj = {'from': v_from, 'to': v_to, 'currency': cur}
+                    reg_match = re.search(r'Регион:\s*(.+?)\s*(?:Предполагаемый|Требования:|Обязанности:|$)', clean_desc)
+                    region_name = reg_match.group(1).strip() if reg_match else 'Россия'
 
-                        short_body = re.sub(r'^.*?Предполагаемый уровень месячного дохода:.*?(?:руб\.|₽|указан)\s*', '', clean_desc).strip()
-                        if not short_body:
-                            short_body = clean_desc
+                    sal_obj = None
+                    sal_match = re.search(r'дохода:\s*(?:от|до)?\s*(\d[\d\s]{2,10})\s*(?:–|-|до)?\s*(\d[\d\s]{2,10})?\s*(руб|₽|RUR|USD|EUR)', clean_desc, re.I)
+                    if sal_match:
+                        v_from = int(re.sub(r'\s+', '', sal_match.group(1)))
+                        v_to = int(re.sub(r'\s+', '', sal_match.group(2))) if sal_match.group(2) else None
+                        cur_raw = sal_match.group(3).upper()
+                        cur = 'RUR' if cur_raw in ('РУБ', '₽', 'RUR') else cur_raw
+                        sal_obj = {'from': v_from, 'to': v_to, 'currency': cur}
 
-                        all_items.append({
-                            'name': title,
-                            'alternate_url': link,
-                            'published_at': pub_date,
-                            'salary': sal_obj,
-                            'employer': {'name': employer_name},
-                            'area': {'name': region_name},
-                            'snippet': {
-                                'requirement': short_body[:340] + ('...' if len(short_body) > 340 else ''),
-                                'responsibility': ''
-                            }
-                        })
+                    short_body = re.sub(r'^.*?Предполагаемый уровень месячного дохода:.*?(?:руб\.|₽|указан)\s*', '', clean_desc).strip()
+                    if not short_body:
+                        short_body = clean_desc
 
-                out_bytes = json.dumps({'items': all_items}, ensure_ascii=False).encode('utf-8')
-                if len(all_items) > 0:
-                    CACHE[clean_q] = {'ts': now, 'data': out_bytes}
-                    self._send_json(200, out_bytes)
-                elif clean_q in CACHE:
-                    self._send_json(200, CACHE[clean_q]['data'])
-                else:
-                    self._send_json(200, out_bytes)
-            except Exception as e:
-                print("ОШИБКА RSS HH:", e)
-                err_payload = json.dumps({"error": str(e)}, ensure_ascii=False).encode('utf-8')
-                self._send_json(500, err_payload)
+                    all_items.append({
+                        'name': title,
+                        'alternate_url': link,
+                        'published_at': pub_date,
+                        'salary': sal_obj,
+                        'employer': {'name': employer_name},
+                        'area': {'name': region_name},
+                        'snippet': {
+                            'requirement': short_body[:340] + ('...' if len(short_body) > 340 else ''),
+                            'responsibility': ''
+                        }
+                    })
+
+            if not all_items and clean_q in CACHE:
+                self._send_json(200, CACHE[clean_q]['data'])
+                return
+
+            if not all_items and errors:
+                err_payload = json.dumps({"error": "Не удалось получить ответ от hh.ru: " + "; ".join(errors)}, ensure_ascii=False).encode('utf-8')
+                self._send_json(502, err_payload)
+                return
+
+            out_bytes = json.dumps({'items': all_items}, ensure_ascii=False).encode('utf-8')
+            if all_items:
+                CACHE[clean_q] = {'ts': now, 'data': out_bytes}
+            self._send_json(200, out_bytes)
         else:
             super().do_GET()
 
