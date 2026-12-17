@@ -186,11 +186,10 @@
         <div id="results-box"></div>
     </div>
     <script>
-        const DEF_STOP = ["senior","lead","руководитель","директор","операционный","от 3 лет","от 5 лет","холодные звонки","продажам","продавец","smm","маркетолог","таргетолог","копирайтер","дизайнер","бухгалтер","логист","вэд","амбассадор","маркетплейс","вб","wb","ozon","озон","курьер","водитель","вахта","колл-центра"];
-        const DEF_PLUS = ["автоматизац","нейросет","искусственный интеллект","llm","gpt","python","fastapi","бот","junior","ассистент","стажер","обучение","наставник","n8n","make","таблиц","sql","api","интеграц","аналитик","поддержк","1с"];
-
-        let stopWords = JSON.parse(localStorage.getItem('hh_stop_v3') || 'null') || [...DEF_STOP];
-        let plusWords = JSON.parse(localStorage.getItem('hh_plus_v3') || 'null') || [...DEF_PLUS];
+        const DEF_STOP = ["senior","lead","руководитель","директор","операционный","от 3 лет","от 5 лет","холодные звонки","продажам","продавец","smm","маркетолог","таргетолог","копирайтер","дизайнер","бухгалтер","логист","вэд","амбассадор","маркетплейс","вб","wb","ozon","озон","курьер","водитель","вахта","колл-центра","менеджер","продюсер","региональный представитель","представитель","супервайзер","торговый представитель","диспетчер","оператор call","секретарь","делопроизводитель"];
+        const DEF_PLUS = ["python","fastapi","sql","api","интеграц","автоматизац","llm","gpt","n8n","make","docker","git","rest","webhook","поддержк","аналитик"];
+        let stopWords = JSON.parse(localStorage.getItem('hh_stop_v4') || 'null') || [...DEF_STOP];
+        let plusWords = JSON.parse(localStorage.getItem('hh_plus_v4') || 'null') || [...DEF_PLUS];
         let viewedIds = new Set(JSON.parse(localStorage.getItem('hh_viewed_ids') || '[]'));
 
         function saveViewed() {
@@ -212,8 +211,8 @@
             if (!val) return;
             if (type === 'stop' && !stopWords.includes(val)) stopWords.unshift(val);
             if (type === 'plus' && !plusWords.includes(val)) plusWords.unshift(val);
-            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
-            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            localStorage.setItem('hh_stop_v4', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v4', JSON.stringify(plusWords));
             inp.value = '';
             renderFilterTags();
             fetchVacancies();
@@ -222,8 +221,8 @@
         function removeTagWord(type, idx) {
             if (type === 'stop') stopWords.splice(idx, 1);
             else plusWords.splice(idx, 1);
-            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
-            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            localStorage.setItem('hh_stop_v4', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v4', JSON.stringify(plusWords));
             renderFilterTags();
             fetchVacancies();
         }
@@ -231,8 +230,8 @@
         function resetFilterTags() {
             stopWords = [...DEF_STOP];
             plusWords = [...DEF_PLUS];
-            localStorage.setItem('hh_stop_v3', JSON.stringify(stopWords));
-            localStorage.setItem('hh_plus_v3', JSON.stringify(plusWords));
+            localStorage.setItem('hh_stop_v4', JSON.stringify(stopWords));
+            localStorage.setItem('hh_plus_v4', JSON.stringify(plusWords));
             renderFilterTags();
             fetchVacancies();
         }
@@ -370,7 +369,7 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                     const full = `${v.name} ${req}`.toLowerCase();
                     if (stopWords.some(w => full.includes(w))) { cut++; return; }
                     const hits = plusWords.filter(w => full.includes(w));
-                    if (strict && plusWords.length > 0 && hits.length === 0) { cut++; return; }
+                    if (strict && plusWords.length > 0 && hits.length < 1) { cut++; return; }
                     list.push({ ...v, strId, isViewed, cleanReq: req, hits, score: hits.length });
                 });
 
