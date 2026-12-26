@@ -1,0 +1,21 @@
+[project]
+name = "hh-smart-filter"
+description = "Проект hh-smart-filter"
+stack = [
+    "Python 3.12+",
+]
+features = [
+    "Модуль `app.py`",
+    "Модуль `test_hh_ai.py`",
+]
+checked = [
+    "Модуль `app.py`",
+    "Модуль `test_hh_ai.py`",
+]
+install = [
+    "git clone https://github.com/hyperfasttravel-stack/hh-smart-filter.git",
+    "cd hh-smart-filter",
+]
+usage = [
+    "python -m app",
+]
