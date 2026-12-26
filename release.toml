@@ -1,3 +1,5 @@
+version = "1.4.0"
+
 [project]
 name = "hh-smart-filter"
 description = "Проект hh-smart-filter"

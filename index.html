@@ -29,10 +29,22 @@
             display: flex; justify-content: space-between; align-items: center;
             position: sticky; top: 0; z-index: 100;
         }
+
+<details style="background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 14px; margin:12px 0; font-size:12.5px;">
+    <summary style="cursor:pointer; font-weight:700;">❓ Как пользоваться (нажми, чтобы раскрыть)</summary>
+    <ol style="margin:8px 0 0 18px; line-height:1.6; color:var(--muted);">
+        <li>Вставь запрос (например, «junior python») → нажми <b>Найти</b>.</li>
+        <li>Вакансии отсортируются по <b>баллу</b> (A — лучшие, C — слабые).</li>
+        <li>Нажми <b>📋 Скопировать для ИИ</b> → вставь в браузерный чат (DeepSeek / GigaChat / Алиса) → получишь оценку и отклик.</li>
+        <li>Отметь статус: 👁 просмотрено, ✅ откликнулся, ❌ отказ, 🎉 приглашение. Они появятся слева в <b>Базе статусов</b>.</li>
+        <li>⛔ — добавить компанию в чёрный список (больше не показывать).</li>
+    </ol>
+</details>
+
         .brand { font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 8px; }
         .hh-badge { background: var(--red); color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 12px; font-weight: 900; }
 
-        .wrap { max-width: 920px; margin: 18px auto; padding: 0 16px; }
+        .wrap { max-width: 1280px; margin: 18px auto; padding: 0 16px; }
         .filter-panel {
             background: var(--card);
             border: 1px solid var(--border);
@@ -143,6 +155,10 @@ Python-разработчик (автоматизация, интеграции,
                         <input type="checkbox" id="q-hide-viewed" onchange="fetchVacancies()">
                         Скрывать уже просмотренные вакансии
                     </label>
+			<label class="chk-label">
+    			<input type="checkbox" id="q-hide-rejected" onchange="fetchVacancies()">
+    			Скрывать вакансии со статусом «Отказ»
+		    </label>
                 </div>
                 <div>
                     <label>Формат работы:</label>
@@ -162,7 +178,7 @@ Python-разработчик (автоматизация, интеграции,
             <div class="grid-2">
                 <div class="tag-box">
                     <div class="tag-box-head">
-                        <label style="margin:0; color:#ff8a80; font-weight:bold;">⛔ Стоп-слова (исключать):</label>
+                        <label style="margin:0; color:#ff8a80; font-weight:bold;">⛔ Не показывать вакансии со словами:</label>
                         <span onclick="resetFilterTags()" style="font-size:11px; color:var(--accent); cursor:pointer;">Сбросить всё</span>
                     </div>
                     <div class="tag-input-row">
@@ -174,9 +190,9 @@ Python-разработчик (автоматизация, интеграции,
 
                 <div class="tag-box">
                     <div class="tag-box-head">
-                        <label style="margin:0; color:#69f0ae; font-weight:bold;">✅ Мои навыки (обязательно в вакансии):</label>
+                        <label style="margin:0; color:#69f0ae; font-weight:bold;">✅ Навыки, которые должны быть в вакансии:</label>
                         <label style="margin:0; font-size:11px; color:#cbd5e1; display:flex; align-items:center; gap:4px; cursor:pointer;">
-                            <input type="checkbox" id="q-strict-skills" checked style="width:auto; accent-color:#00e676;" onchange="fetchVacancies()"> Строго
+                            <input type="checkbox" id="q-strict-skills" checked style="width:auto; accent-color:#00e676;" onchange="fetchVacancies()"> Только с этими навыками
                         </label>
                     </div>
                     <div class="tag-input-row">
@@ -188,9 +204,20 @@ Python-разработчик (автоматизация, интеграции,
             </div>
 
             <button class="btn-search" id="search-btn" onclick="fetchVacancies()">🔍 Найти и отфильтровать вакансии</button>
+	    <button class="btn-cover" id="btn-refresh" style="width:100%; margin-top:8px;" onclick="fetchVacancies(true)">🔄 Обновить (новые)</button>
         </div>
 
-        <div id="results-box"></div>
+        <div style="display:grid; grid-template-columns: 280px minmax(0,1fr); gap:20px; align-items:start; max-width:1280px; margin:0 auto;">
+            <aside id="db-panel" style="position:sticky; top:70px; max-height:calc(100vh - 90px); overflow-y:auto; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <b style="font-size:14px;">📊 База статусов</b>
+                    <button class="btn" style="padding:3px 8px; font-size:11px;" onclick="renderDb()">↻</button>
+                </div>
+                <div id="db-search-history" style="font-size:11.5px; color:var(--muted); margin-bottom:8px;"></div>
+                <div id="db-content"></div>
+            </aside>
+            <div id="results-box"></div>
+        </div>
     </div>
     <script>
         const DEF_STOP = ["senior","lead","руководитель","директор","операционный","от 3 лет","от 5 лет","холодные звонки","продажам","продавец","smm","маркетолог","таргетолог","копирайтер","дизайнер","бухгалтер","логист","вэд","амбассадор","маркетплейс","вб","wb","ozon","озон","курьер","водитель","вахта","колл-центра","менеджер","продюсер","региональный представитель","представитель","супервайзер","торговый представитель","диспетчер","оператор call","секретарь","делопроизводитель"];
@@ -247,10 +274,17 @@ Python-разработчик (автоматизация, интеграции,
             document.getElementById('q-text').value = q;
             fetchVacancies();
         }
-async function fetchWithRetry(url, retries = 3, delay = 1500) {
+async function fetchWithRetry(url, retries = 3, delay = 1500, timeoutMs = 60000) {
     for (let i = 0; i < retries; i++) {
         try {
-            const resp = await fetch(url);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            let resp;
+            try {
+                resp = await fetch(url, { signal: controller.signal });
+            } finally {
+                clearTimeout(timer);
+            }
             if (resp.ok) return resp;
             if (resp.status >= 500 && i < retries - 1) {
                 await new Promise(r => setTimeout(r, delay * (i + 1)));
@@ -333,7 +367,7 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
             cb();
         }
 
-        async function fetchVacancies() {
+        async function fetchVacancies(force = false) {
             const btn = document.getElementById('search-btn');
             const st = document.getElementById('status-info');
             const box = document.getElementById('results-box');
@@ -352,6 +386,7 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                     per_page: '100',
                     order_by: 'publication_time'
                 });
+                if (force) p.set('nocache', '1');
                 const exp = document.getElementById('q-exp').value;
                 if (exp !== 'any') p.set('experience', exp);
                 if (document.getElementById('q-schedule').value === 'remote') p.set('schedule', 'remote');
@@ -367,6 +402,9 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                     const strId = String(v.id || v.alternate_url);
                     const isViewed = viewedIds.has(strId);
                     if (hideViewed && isViewed) { cut++; return; }
+                    if (isBlacklisted((v.employer && v.employer.name) || '')) { cut++; return; }
+		    const hideRejected = document.getElementById('q-hide-rejected').checked;
+                    if (hideRejected && getStatus(strId) === 'rejected') { cut++; return; }
                     if (hideNoSal && !v.salary) { cut++; return; }
                     if (minSal > 0 && v.salary) {
                         const val = v.salary.from || v.salary.to || 0;
@@ -381,26 +419,87 @@ async function fetchWithRetry(url, retries = 3, delay = 1500) {
                 });
 
                 list.sort((a, b) => b.score - a.score);
-                window.__lastVacancies = list;
-                st.innerText = `Загружено: ${items.length} • Отсеяно: ${cut} • Подходит: ${list.length}`;
+                // Клиентский скоринг (правила) и сортировка
+                const profileLow = getProfileText().toLowerCase();
+                list.forEach(v => {
+                    const text = `${v.name} ${v.cleanReq}`.toLowerCase();
+                    let sc = 50;
+                    const keys = ["python","fastapi","sql","postgresql","docker","git","api","интеграц","автоматизац","llm","gpt","n8n","make","playwright","pytest","rest","webhook","аналитик","поддержк"];
+                    const hits = keys.filter(k => text.includes(k) && profileLow.includes(k));
+                    if (hits.length) sc += Math.min(hits.length * 8, 40);
+                    if (/(senior|lead|руководитель|директор|операционный)/.test(text)) sc -= 30;
+                    if (/(от 3 лет|от 5 лет)/.test(text)) sc -= 15;
+                    if (text.includes('офис') && !text.includes('удалён') && !text.includes('удален')) sc -= 20;
+                    if (text.length > 2000) sc -= 5;
+                    if (/(от|до)\s*\d{2,3}\s*\d{3}/.test(text)) sc += 10;
+                    if (text.includes('удалён') || text.includes('удален') || text.includes('remote')) sc += 10;
+                    sc = Math.max(0, Math.min(100, sc));
+                    const rs = [];
+                    if (hits.length) rs.push('Совпадения: ' + hits.slice(0,5).join(', '));
+                    if (/(senior|lead|руководитель|директор)/.test(text)) rs.push('Стоп-фактор: senior/lead');
+                    if (/(от 3 лет|от 5 лет)/.test(text)) rs.push('Опыт 3+ лет');
+                    if (text.includes('офис') && !text.includes('удалён')) rs.push('Офис');
+                    if (/(от|до)\s*\d{2,3}\s*\d{3}/.test(text)) rs.push('Зарплата указана');
+                    if (text.includes('удалён') || text.includes('удален') || text.includes('remote')) rs.push('Удалёнка');
+                    v.aiScore = sc;
+                    v.aiTier = sc >= 70 ? 'A' : (sc >= 45 ? 'B' : 'C');
+                    v.aiReasons = rs;
+                });
+                list.sort((a, b) => (b.aiScore || 0) - (a.aiScore || 0));
+                // Дедупликация: компания + должность
+                const seenKey = new Set();
+                const deduped = [];
+                list.forEach(v => {
+                    const key = ((v.employer && v.employer.name) || '').toLowerCase() + '|' +
+                                (v.name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+                    if (seenKey.has(key)) return;
+                    seenKey.add(key);
+                    deduped.push(v);
+                });
+                                // При обновлении объединяем со старыми (если новые пустые — оставляем старые)
+                if (force && deduped.length === 0 && (window.__lastVacancies || []).length) {
+                    st.innerText = `Обновление: новых нет, оставлены старые (${window.__lastVacancies.length})`;
+                    return;
+                }
+                window.__lastVacancies = deduped;
+                                st.innerText = `Загружено: ${items.length} • Отсеяно: ${cut} • Подходит: ${deduped.length}`;
+                saveSearchHistory(document.getElementById('q-text').value);
+                renderDb();
 
-                box.innerHTML = list.length ? list.map(v => {
+                box.innerHTML = deduped.length ? deduped.map(v => {
                     const safeT = v.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                     const safeId = v.strId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                     return `<div id="vac-${v.strId}" class="vac-card ${v.score >= 2 ? 'best' : ''} ${v.isViewed ? 'viewed' : ''}">
-                        <div class="vac-top">
-                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                <a class="vac-title" href="${v.alternate_url}" target="_blank" rel="noopener" onclick="markAsViewed('${safeId}', this)">${v.name}</a>
-                                <span class="badge-viewed" style="display:${v.isViewed ? 'inline-block' : 'none'};">👁 Просмотрено</span>
-                            </div>
-                            <div class="vac-salary">${formatSalary(v.salary)}</div>
-                        </div>
+<div class="vac-top">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <a class="vac-title" href="${v.alternate_url}" target="_blank" rel="noopener" onclick="markAsViewed('${safeId}', this)">${v.name}</a>
+        <span class="badge-viewed" style="display:${v.isViewed ? 'inline-block' : 'none'};">👁 Просмотрено</span>
+        <span title="Балл ${v.aiScore}/100. Tier ${v.aiTier}. ${(v.aiReasons || []).join('; ')}"
+              style="font-size:13px; font-weight:800; padding:3px 9px; border-radius:7px; cursor:help;
+                     background:${v.aiTier === 'A' ? 'rgba(0,230,118,0.22)' : v.aiTier === 'B' ? 'rgba(255,215,64,0.22)' : 'rgba(255,82,82,0.22)'};
+                     border:1px solid ${v.aiTier === 'A' ? '#00e676' : v.aiTier === 'B' ? '#ffd740' : '#ff5252'};
+                     color:${v.aiTier === 'A' ? '#69f0ae' : v.aiTier === 'B' ? '#ffe57f' : '#ff8a80'};">
+            ${v.aiTier} • ${v.aiScore}
+        </span>
+    </div>
+    <div class="vac-salary">${formatSalary(v.salary)}</div>
+</div>
                         <div class="vac-meta">🏢 <b>${v.employer ? v.employer.name : ''}</b> • 📍 ${v.area ? v.area.name : ''}</div>
                         ${v.hits.length ? `<div class="tags-row">${v.hits.map(t => `<span class="tag-good">✅ ${t}</span>`).join('')}</div>` : ''}
                         <div class="vac-snippet">${v.cleanReq}</div>
 <div class="vac-actions">
     <a class="btn-open" href="${v.alternate_url}" target="_blank" rel="noopener">🔗 Открыть на hh.ru</a>
     <button class="btn-cover" onclick="copyForAI('${safeId}', this)">📋 Скопировать для ИИ</button>
+    <button class="btn-cover" onclick="copyReplyTemplate('${safeId}', this)">✉️ Скопировать отклик</button>
+</div>
+<div style="margin-top:8px; display:flex; align-items:center; gap:6px; font-size:12px;">
+    <span style="color:var(--muted);">Статус:</span>
+    ${['viewed','applied','rejected','invited'].map(st => {
+        const icons = { viewed: '👁', applied: '✅', rejected: '❌', invited: '🎉' };
+        const active = getStatus(v.strId) === st;
+        return `<button title="${st}" style="padding:4px 8px; font-size:14px; border-radius:7px; cursor:pointer; border:1px solid ${active ? 'var(--accent)' : 'var(--border)'}; background:${active ? 'var(--accent)' : 'var(--card-2)'}; color:${active ? '#05110d' : 'var(--text)'};" onclick="setStatus('${safeId}', '${st}')">${icons[st]}</button>`;
+    }).join('')}
+    <button title="В чёрный список" style="padding:4px 8px; font-size:14px; border-radius:7px; cursor:pointer; border:1px solid var(--border); background:var(--card-2); color:var(--text);" onclick="addBlacklist('${(v.employer && v.employer.name || '').replace(/'/g, "\\'")}')">⛔</button>
 </div>
                     </div>`;
                 }).join('') : '<div class="vac-card" style="text-align:center;color:#888;">Ничего не найдено по строгим фильтрам.</div>';
@@ -495,6 +594,156 @@ async function copyForAI(vacId, btn) {
                 el.addEventListener('input', saveProfile);
             }
         });
+
+        // --- Статусы вакансий ---
+
+
+        // --- Шаблон отклика ---
+        function copyReplyTemplate(vacId, btn) {
+            const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
+            if (!vac) return;
+            const emp = (vac.employer && vac.employer.name) || '';
+            const text = `Здравствуйте!\n\nЗаинтересовала вакансия «${vac.name}»${emp ? ' в компании ' + emp : ''}. ` +
+                `У меня есть практический опыт в автоматизации и интеграциях: Python, FastAPI, SQL, Docker, LLM API. ` +
+                `Реализовал проекты ОТК-Мастер (Word/Canvas), AIisPower (LLM-роутер), ABZ-каталог (Django). ` +
+                `Готов обсудить детали на собеседовании.\n\nС уважением, Вадим.`;
+            const done = () => {
+                const old = btn.innerText;
+                btn.innerText = '✅ Скопировано';
+                setTimeout(() => { btn.innerText = old; }, 1500);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+            } else {
+                fallbackCopy(text, done);
+            }
+        }
+
+        // --- Скоринг через API (правила) ---
+        async function scoreViaApi(vacId, btn) {
+            const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
+            if (!vac) return;
+            const profile = getProfileText();
+            const rawVac = `${vac.name}\n${(vac.snippet && vac.snippet.requirement) || ''}`;
+            const resultBox = document.getElementById('ai-res-' + vacId);
+            const old = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = '⏳...';
+            try {
+                const resp = await fetch('/api/score-vacancy', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ vacancy_text: rawVac, profile_text: profile })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Ошибка');
+                const tierColor = data.tier === 'A' ? '#00e676' : (data.tier === 'B' ? '#ffd740' : '#ff5252');
+                resultBox.style.display = 'block';
+                resultBox.innerHTML = `
+                    <div style="font-weight:800; color:${tierColor}; margin-bottom:4px;">
+                        Балл: ${data.score}/100 • tier ${data.tier}
+                    </div>
+                    ${(data.reasons || []).map(r => `<div>• ${r}</div>`).join('')}
+                `;
+            } catch (e) {
+                resultBox.style.display = 'block';
+                resultBox.innerHTML = `<div style="color:#ff8a80;">❌ ${e.message}</div>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerText = old;
+            }
+        }
+
+        // --- Авто-обновление раз в 3 минуты ---
+        setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                fetchVacancies(true);
+            }
+        }, 180000);
+
+        // --- База статусов ---
+        let statuses = JSON.parse(localStorage.getItem('hh_status_v1') || '{}');
+        let blacklist = JSON.parse(localStorage.getItem('hh_blacklist_v1') || '{}');
+        let searchHistory = JSON.parse(localStorage.getItem('hh_search_history_v1') || '[]');
+
+        function getStatus(strId) { return statuses[String(strId)] || ''; }
+        function setStatus(strId, value) {
+            const key = String(strId);
+            if (!value) delete statuses[key]; else statuses[key] = value;
+            localStorage.setItem('hh_status_v1', JSON.stringify(statuses));
+            renderDb();
+        }
+        function isBlacklisted(company) { return !!blacklist[(company || '').toLowerCase()]; }
+        function addBlacklist(company) {
+            const c = (company || '').trim();
+            if (!c) return;
+            blacklist[c.toLowerCase()] = true;
+            localStorage.setItem('hh_blacklist_v1', JSON.stringify(blacklist));
+            fetchVacancies();
+        }
+        function removeBlacklist(company) {
+            delete blacklist[(company || '').toLowerCase()];
+            localStorage.setItem('hh_blacklist_v1', JSON.stringify(blacklist));
+            renderDb();
+            fetchVacancies();
+        }
+        function saveSearchHistory(q) {
+            const s = (q || '').trim();
+            if (!s) return;
+            searchHistory = [s, ...searchHistory.filter(x => x !== s)].slice(0, 10);
+            localStorage.setItem('hh_search_history_v1', JSON.stringify(searchHistory));
+            renderDb();
+        }
+        function renderDb() {
+            const hist = document.getElementById('db-search-history');
+            if (hist) {
+                hist.innerHTML = searchHistory.length
+                    ? '🔎 История: ' + searchHistory.map(q => `<a href="#" onclick="document.getElementById('q-text').value='${q.replace(/'/g, "\\'")}';fetchVacancies();return false;" style="color:var(--accent); text-decoration:none;">${q}</a>`).join(' · ')
+                    : '';
+            }
+            const box = document.getElementById('db-content');
+            if (!box) return;
+            const groups = {
+                invited: { label: '🎉 Приглашение', items: [] },
+                applied: { label: '✅ Откликнулся', items: [] },
+                viewed:  { label: '👁 Просмотрено', items: [] },
+                rejected:{ label: '❌ Отказ', items: [] },
+                none:    { label: '— Без статуса', items: [] },
+            };
+            (window.__lastVacancies || []).forEach(v => {
+                const st = getStatus(v.strId) || 'none';
+                (groups[st] || groups.none).items.push(v);
+            });
+            let html = '';
+            for (const key of ['invited','applied','viewed','rejected']) {
+                const g = groups[key];
+                if (!g.items.length) continue;
+                html += `<div style="margin-bottom:10px;"><b style="font-size:12px; color:var(--accent);">${g.label} (${g.items.length})</b>`;
+                html += g.items.map(v => {
+                    const emp = (v.employer && v.employer.name) || '';
+                    const score = (v.aiScore != null) ? ` • ${v.aiScore}` : '';
+                    return `<div style="font-size:12px; padding:4px 0; border-bottom:1px dashed var(--border);">
+                        <div style="display:flex; justify-content:space-between; align-items:start; gap:4px;">
+                            <button class="btn" style="padding:0 4px; font-size:10px;" title="Сбросить статус" onclick="setStatus('${v.strId.replace(/'/g, "\\'")}', '')">✕</button>
+                        </div>
+                        <div style="color:var(--muted); font-size:11px;">${emp}${score}
+                            ${isBlacklisted(emp) ? ' <span style="color:#ff8a80;">⛔</span>' : `<button class="btn" style="padding:0 5px; font-size:10px;" onclick="addBlacklist('${emp.replace(/'/g, "\\'")}')" title="В чёрный список">⛔</button>`}
+                        </div>
+                    </div>`;
+                }).join('');
+                html += '</div>';
+            }
+            const bl = Object.keys(blacklist);
+            if (bl.length) {
+                html += `<div style="margin-top:10px;"><b style="font-size:12px; color:#ff8a80;">⛔ Чёрный список (${bl.length})</b>`;
+                html += bl.map(c => `<div style="font-size:12px; padding:3px 0; display:flex; justify-content:space-between;">
+                    <span>${c}</span>
+                    <button class="btn" style="padding:0 5px; font-size:10px;" onclick="removeBlacklist('${c.replace(/'/g, "\\'")}')">убрать</button>
+                </div>`).join('');
+                html += '</div>';
+            }
+            box.innerHTML = html || '<div style="color:var(--muted); font-size:12px;">Пока пусто — нажми «Найти»</div>';
+        }
 
         renderFilterTags();
         fetchVacancies();

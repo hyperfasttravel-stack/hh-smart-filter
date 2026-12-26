@@ -21,6 +21,7 @@ HEADERS = {
 
 SERVER_STOP = [
     'senior', 'lead', 'руководитель', 'директор', 'операционный',
+    'офис', 'гибрид',
     'от 3 лет', 'от 5 лет', 'холодные звонки', 'продажам', 'продавец',
     'smm', 'маркетолог', 'таргетолог', 'копирайтер', 'дизайнер',
     'бухгалтер', 'логист', 'вэд', 'амбассадор', 'маркетплейс',
@@ -34,12 +35,14 @@ SERVER_STOP = [
 
 WATER_PATTERNS = [
     r"(?i)мы\s+предлагаем.*?(?=\n|$)",
-    r"(?i)^\s*(требования|обязанности|условия|мы ожидаем)\s*:\s*$",
     r"(?i)бенефит.*?(?=\n|$)",
     r"(?i)мы\s+гарантируем.*?(?=\n|$)",
     r"(?i)equal\s+opportunity.*?(?=\n|$)",
     r"(?i)мы\s+не\s+дискриминируем.*?(?=\n|$)",
     r"(?i)контакты?\s*:.*?(?=\n|$)",
+    r"(?i)(о\s+нас|наша\s+миссия|о\s+компании|кто\s+мы|о\s+команде).*?(?=\n|$)",
+    r"(?i)(условия\s+работы|что\s+мы\s+предлагаем|плюшки|бонусы).*?(?=\n|$)",
+    r"(?i)(корпоративная\s+культура|ценности\s+компании).*?(?=\n|$)",
     r"https?://\S+",
     r"\b[\w\.-]+@[\w\.-]+\.\w+\b",
 ]
@@ -79,15 +82,69 @@ def compress_profile(profile: str, max_chars: int = 1200) -> str:
     return t
 
 def clean_vacancy_for_ai(vacancy_text: str, max_chars: int = 1200) -> str:
-    """Сжимает вакансию до сути для вставки в браузерный ИИ (без API)."""
+    """Сжимает вакансию до сути: требования, ЗП, формат, задачи."""
     if not vacancy_text:
         return ""
     t = compress_vacancy(vacancy_text, max_chars=max_chars)
-    # Убираем оставшиеся артефакты
-    t = re.sub(r"(?i)зарплата.*?(?=\n|$)", "", t)
-    t = re.sub(r"(?i)опыт\s+работы.*?(?=\n|$)", "", t)
     t = re.sub(r"\n{2,}", "\n", t)
-    return t.strip()
+    lines = [ln.strip() for ln in t.splitlines() if ln.strip()]
+    # Оставляем только строки, где есть ключевые слова сути
+    keep = []
+    for ln in lines:
+        low = ln.lower()
+        if any(k in low for k in (
+            "требован", "обязанност", "задач", "стек", "python", "fastapi",
+            "sql", "docker", "опыт", "зарплат", "доход", "удал", "remote",
+            "формат", "занятост", "график", "смена", "проект",
+        )):
+            keep.append(ln)
+    result = "\n".join(keep) if keep else t
+    if len(result) > max_chars:
+        result = result[:max_chars].rsplit(" ", 1)[0] + "…"
+    return result.strip()
+
+def score_vacancy(vacancy_text: str, profile_text: str) -> dict:
+    """Скоринг по правилам: совпадения навыков, стоп-факторы, ЗП, удалёнка."""
+    text = (vacancy_text or "").lower()
+    profile = (profile_text or "").lower()
+    score = 50
+    reasons = []
+
+    keys = [
+        "python", "fastapi", "sql", "postgresql", "docker", "git", "api",
+        "интеграц", "автоматизац", "llm", "gpt", "n8n", "make", "playwright",
+        "pytest", "rest", "webhook", "аналитик", "поддержк",
+    ]
+    hits = [k for k in keys if k in text and k in profile]
+    if hits:
+        score += min(len(hits) * 8, 40)
+        reasons.append(f"Совпадения: {', '.join(hits[:5])}")
+
+    if any(w in text for w in ("senior", "lead", "руководитель", "директор", "операционный")):
+        score -= 30
+        reasons.append("Стоп-фактор: senior/lead/руководитель")
+    if "от 3 лет" in text or "от 5 лет" in text:
+        score -= 15
+        reasons.append("Требуют опыт 3+ лет")
+    if "офис" in text and "удалён" not in text and "удален" not in text:
+        score -= 20
+        reasons.append("Офис без упоминания удалёнки")
+
+    if len(text) > 2000:
+        score -= 5
+        reasons.append("Много воды в описании")
+
+    if re.search(r"(от|до)\s*\d{2,3}\s*\d{3}", text):
+        score += 10
+        reasons.append("Зарплата указана")
+
+    if "удалён" in text or "удален" in text or "remote" in text:
+        score += 10
+        reasons.append("Удалённый формат")
+
+    score = max(0, min(100, score))
+    tier = "A" if score >= 70 else ("B" if score >= 45 else "C")
+    return {"score": score, "tier": tier, "reasons": reasons[:4]}
 
 def fetch_rss(text, exp, schedule, area='113', search_field='name'):
     """
@@ -110,8 +167,9 @@ def fetch_rss(text, exp, schedule, area='113', search_field='name'):
     url = 'https://hh.ru/search/vacancy/rss?' + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers=HEADERS)
 
+    xml_bytes = None
     try:
-        with urllib.request.urlopen(req, timeout=20, context=SSL_CTX) as resp:
+        with urllib.request.urlopen(req, timeout=12, context=SSL_CTX) as resp:
             xml_bytes = resp.read()
     except Exception as e:
         print(f"⚠️ RSS '{text}' (search_field={search_field}) не ответил: {e}")
@@ -199,12 +257,9 @@ class HHSmartHandler(SimpleHTTPRequestHandler):
             all_items = []
             seen = set()
 
-            for idx, sq in enumerate(sub_queries[:4]):
+            for idx, sq in enumerate(sub_queries[:2]):
                 # Сначала пробуем search_field=name (меньше мусора)
                 batch = fetch_rss(sq, exp, schedule, search_field='name')
-                if not batch:
-                    # Если по name пусто — пробуем без search_field (шире)
-                    batch = fetch_rss(sq, exp, schedule, search_field='')
 
                 for v in batch:
                     if v['id'] in seen:
@@ -237,6 +292,19 @@ class HHSmartHandler(SimpleHTTPRequestHandler):
             try:
                 cleaned = clean_vacancy_for_ai(body.get('vacancy_text', ''))
                 self._send_json(200, json.dumps({'cleaned': cleaned}, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                self._send_json(500, json.dumps({'error': str(e)}, ensure_ascii=False).encode('utf-8'))
+            return
+
+        if self.path == '/api/score-vacancy':
+            length = int(self.headers.get('Content-Length', 0))
+            body = json.loads(self.rfile.read(length) or b'{}')
+            try:
+                result = score_vacancy(
+                    vacancy_text=body.get('vacancy_text', ''),
+                    profile_text=body.get('profile_text', ''),
+                )
+                self._send_json(200, json.dumps(result, ensure_ascii=False).encode('utf-8'))
             except Exception as e:
                 self._send_json(500, json.dumps({'error': str(e)}, ensure_ascii=False).encode('utf-8'))
             return
