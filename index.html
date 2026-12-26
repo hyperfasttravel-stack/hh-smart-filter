@@ -204,7 +204,10 @@ Python-разработчик (автоматизация, интеграции,
             </div>
 
             <button class="btn-search" id="search-btn" onclick="fetchVacancies()">🔍 Найти и отфильтровать вакансии</button>
-	    <button class="btn-cover" id="btn-refresh" style="width:100%; margin-top:8px;" onclick="fetchVacancies(true)">🔄 Обновить (новые)</button>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+                <button class="btn-cover" style="flex:1;" onclick="copyTrainAI(this)">🎓 Обучить ИИ (профиль + правила)</button>
+                <button class="btn-cover" id="btn-refresh" style="flex:1;" onclick="fetchVacancies(true)">🔄 Обновить (новые)</button>
+            </div>
         </div>
 
         <div style="display:grid; grid-template-columns: 280px minmax(0,1fr); gap:20px; align-items:start; max-width:1280px; margin:0 auto;">
@@ -522,38 +525,45 @@ async function fetchWithRetry(url, retries = 3, delay = 1500, timeoutMs = 60000)
             }
         }
 
-async function copyForAI(vacId, btn) {
-    const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
-    if (!vac) return;
-    const text = buildAIprompt(vac);
-    const done = () => {
-        const old = btn.innerText;
-        btn.innerText = '✅ Скопировано';
-        setTimeout(() => { btn.innerText = old; }, 1500);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
-    } else {
-        fallbackCopy(text, done);
-    }
-}
+        // --- Обучить ИИ (системный промпт с профилем и правилами) ---
+        function copyTrainAI(btn) {
+            const profile = getProfileText();
+            const prompt = `Ты — технический HR. Оцени вакансию по профилю кандидата.
 
-        // --- Профиль и копирование для ИИ (без API) ---
+ПРОФИЛЬ:
+${profile}
 
-        function getProfileText() {
-            const el = document.getElementById('q-profile');
-            return el ? el.value.trim() : '';
+Отвечай КРАТКО, обычным текстом (без JSON, без markdown), по пунктам:
+1. Балл: 0-100
+2. Tier: A / B / C
+3. Действие: apply / maybe / skip
+4. Почему (2-3 пункта)
+5. Настораживает (1-2 пункта)
+6. Готовый текст отклика (4-6 предложений)
+
+Правила:
+- Если стек совпадает на 70%+ и уровень подходит — балл >= 70, apply.
+- Если есть стоп-факторы (senior, lead, офис при удалёнке) — балл <= 30, skip.
+- Не выдумывай опыт, которого нет в профиле.
+
+Дальше я буду присылать только вакансии. Отвечай по ним в этом формате.`;
+
+            const done = () => {
+                const old = btn.innerText;
+                btn.innerText = '✅ Обучено';
+                setTimeout(() => { btn.innerText = old; }, 1500);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(prompt).then(done).catch(() => fallbackCopy(prompt, done));
+            } else {
+                fallbackCopy(prompt, done);
+            }
         }
 
-        function saveProfile() {
-            const el = document.getElementById('q-profile');
-            if (el) localStorage.setItem('hh_profile_v1', el.value);
-        }
-
+        // --- Скопировать только вакансию (сжатую) для ИИ ---
         async function copyForAI(vacId, btn) {
             const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
             if (!vac) return;
-            const profile = getProfileText();
             const rawVac = `${vac.name}\n${(vac.snippet && vac.snippet.requirement) || ''}`;
 
             const old = btn.innerText;
@@ -568,16 +578,62 @@ async function copyForAI(vacId, btn) {
                 const data = await resp.json();
                 if (!resp.ok) throw new Error(data.error || 'Ошибка сжатия');
 
-                const prompt = `Ты — технический HR. Оцени вакансию по профилю кандидата.\n\nПРОФИЛЬ:\n${profile}\n\nВАКАНСИЯ:\n${data.cleaned}\n\nВерни СТРОГО JSON:\n{\n  "fit_score": 0-100,\n  "tier": "A" | "B" | "C",\n  "action": "apply" | "maybe" | "skip",\n  "reasons": ["..."],\n  "watchouts": ["..."],\n  "cover_letter": "готовый текст отклика (4-6 предложений)"\n}\n\nПравила:\n- Если стек совпадает на 70%+ и уровень подходит — fit_score >= 70, action = "apply".\n- Если есть стоп-факторы (senior, lead, офис при удалёнке) — fit_score <= 30, action = "skip".\n- Не выдумывай опыт, которого нет в профиле.`;
+                const vacText = `ВАКАНСИЯ:\n${data.cleaned}\n\nОцени по пунктам (1-6).`;
 
                 const done = () => {
                     btn.innerText = '✅ Скопировано';
                     setTimeout(() => { btn.innerText = old; btn.disabled = false; }, 1500);
                 };
                 if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(prompt).then(done).catch(() => { fallbackCopy(prompt, done); });
+                    navigator.clipboard.writeText(vacText).then(done).catch(() => { fallbackCopy(vacText, done); });
                 } else {
-                    fallbackCopy(prompt, done);
+                    fallbackCopy(vacText, done);
+                }
+            } catch (e) {
+                alert('Ошибка: ' + e.message);
+                btn.innerText = old;
+                btn.disabled = false;
+            }
+        }
+
+        // --- Профиль и копирование для ИИ (без API) ---
+
+        function getProfileText() {
+            const el = document.getElementById('q-profile');
+            return el ? el.value.trim() : '';
+        }
+
+        function saveProfile() {
+            const el = document.getElementById('q-profile');
+            if (el) localStorage.setItem('hh_profile_v1', el.value);
+        }
+        async function copyForAI(vacId, btn) {
+            const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
+            if (!vac) return;
+            const rawVac = `${vac.name}\n${(vac.snippet && vac.snippet.requirement) || ''}`;
+
+            const old = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = '⏳ Сжимаем...';
+            try {
+                const resp = await fetch('/api/clean-vacancy', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ vacancy_text: rawVac })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Ошибка сжатия');
+
+                const vacText = `ВАКАНСИЯ:\n${data.cleaned}\n\nОцени по пунктам (1-6).`;
+
+                const done = () => {
+                    btn.innerText = '✅ Скопировано';
+                    setTimeout(() => { btn.innerText = old; btn.disabled = false; }, 1500);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(vacText).then(done).catch(() => { fallbackCopy(vacText, done); });
+                } else {
+                    fallbackCopy(vacText, done);
                 }
             } catch (e) {
                 alert('Ошибка: ' + e.message);
