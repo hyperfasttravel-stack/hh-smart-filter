@@ -48,8 +48,6 @@ python -m app
 ## Скриншоты
 
 ![1](screenshots/1.PNG)
-![2](screenshots/2.PNG)
-![3](screenshots/3.PNG)
 
 ## Changelog
 
