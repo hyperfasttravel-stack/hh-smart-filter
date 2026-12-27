@@ -28,16 +28,16 @@
             padding: 14px 20px;
             display: flex; justify-content: space-between; align-items: center;
             position: sticky; top: 0; z-index: 100;
-        }
+        
 
 <details style="background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 14px; margin:12px 0; font-size:12.5px;">
     <summary style="cursor:pointer; font-weight:700;">❓ Как пользоваться (нажми, чтобы раскрыть)</summary>
     <ol style="margin:8px 0 0 18px; line-height:1.6; color:var(--muted);">
         <li>Вставь запрос (например, «junior python») → нажми <b>Найти</b>.</li>
         <li>Вакансии отсортируются по <b>баллу</b> (A — лучшие, C — слабые).</li>
-        <li>Нажми <b>📋 Скопировать для ИИ</b> → вставь в браузерный чат (DeepSeek / GigaChat / Алиса) → получишь оценку и отклик.</li>
+        <li>Нажми <b>✉️ Скопировать отклик</b> → вставь в браузерный чат (DeepSeek / GigaChat / Алиса) → получишь оценку и отклик.</li>
         <li>Отметь статус: 👁 просмотрено, ✅ откликнулся, ❌ отказ, 🎉 приглашение. Они появятся слева в <b>Базе статусов</b>.</li>
-        <li>⛔ — добавить компанию в чёрный список (больше не показывать).</li>
+        <li>⛔ — добавить компанию в чёрный список (больше не показывать).</li> }
     </ol>
 </details>
 
@@ -117,6 +117,18 @@
         <div class="brand"><span class="hh-badge">hh API</span> Умный фильтр вакансий</div>
         <div id="status-info" style="font-size:12px; color:var(--muted);">Готов к поиску</div>
     </div>
+
+    <div class="wrap">
+        <details style="background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 14px; margin:12px 0; font-size:12.5px;">
+            <summary style="cursor:pointer; font-weight:700;">❓ Как пользоваться (нажми, чтобы раскрыть)</summary>
+            <ol style="margin:8px 0 0 18px; line-height:1.6; color:var(--muted);">
+                <li>Вставь запрос (например, «junior python») → нажми <b>Найти</b>.</li>
+                <li>Вакансии отсортируются по <b>баллу</b> (A — лучшие, C — слабые).</li>
+                <li>Нажми <b>✉️ Скопировать отклик</b> → вставь в чат на hh.ru.</li>
+                <li>Отметь статус: 👁 / ✅ / ❌ / 🎉 — они появятся слева в <b>Базе статусов</b>.</li>
+                <li>⛔ — добавить компанию в чёрный список.</li>
+            </ol>
+        </details>
 
     <div class="wrap">
         <div class="filter-panel">
@@ -204,10 +216,7 @@ Python-разработчик (автоматизация, интеграции,
             </div>
 
             <button class="btn-search" id="search-btn" onclick="fetchVacancies()">🔍 Найти и отфильтровать вакансии</button>
-            <div style="display:flex; gap:8px; margin-top:8px;">
-                <button class="btn-cover" style="flex:1;" onclick="copyTrainAI(this)">🎓 Обучить ИИ (профиль + правила)</button>
-                <button class="btn-cover" id="btn-refresh" style="flex:1;" onclick="fetchVacancies(true)">🔄 Обновить (новые)</button>
-            </div>
+            <button class="btn-cover" id="btn-refresh" style="width:100%; margin-top:8px;" onclick="fetchVacancies(true)">🔄 Обновить (новые)</button>
         </div>
 
         <div style="display:grid; grid-template-columns: 280px minmax(0,1fr); gap:20px; align-items:start; max-width:1280px; margin:0 auto;">
@@ -223,11 +232,12 @@ Python-разработчик (автоматизация, интеграции,
         </div>
     </div>
     <script>
-        const DEF_STOP = ["senior","lead","руководитель","директор","операционный","от 3 лет","от 5 лет","холодные звонки","продажам","продавец","smm","маркетолог","таргетолог","копирайтер","дизайнер","бухгалтер","логист","вэд","амбассадор","маркетплейс","вб","wb","ozon","озон","курьер","водитель","вахта","колл-центра","менеджер","продюсер","региональный представитель","представитель","супервайзер","торговый представитель","диспетчер","оператор call","секретарь","делопроизводитель"];
+        const DEF_STOP = ["senior","lead", "коммерческий опыт","коммерческого опыта","коммерческой разработки","commercial experience","руководитель","директор","операционный","от 3 лет","от 5 лет","холодные звонки","продажам","продавец","smm","маркетолог","таргетолог","копирайтер","дизайнер","бухгалтер","логист","вэд","амбассадор","маркетплейс","вб","wb","ozon","озон","курьер","водитель","вахта","колл-центра","менеджер","продюсер","региональный представитель","представитель","супервайзер","торговый представитель","диспетчер","оператор call","секретарь","делопроизводитель"];
         const DEF_PLUS = ["python","fastapi","sql","api","интеграц","автоматизац","llm","gpt","n8n","make","docker","git","rest","webhook","поддержк","аналитик"];
         let stopWords = JSON.parse(localStorage.getItem('hh_stop_v4') || 'null') || [...DEF_STOP];
         let plusWords = JSON.parse(localStorage.getItem('hh_plus_v4') || 'null') || [...DEF_PLUS];
         let viewedIds = new Set(JSON.parse(localStorage.getItem('hh_viewed_ids') || '[]'));
+
 
         function saveViewed() {
             localStorage.setItem('hh_viewed_ids', JSON.stringify([...viewedIds]));
@@ -337,26 +347,28 @@ async function fetchWithRetry(url, retries = 3, delay = 1500, timeoutMs = 60000)
                 }
             } else {
                 markAsViewed(strId, null);
+
             }
             saveViewed();
         }
 
-        function copyCoverLetter(title, btn) {
-            const text = `Здравствуйте!\n\nЗаинтересовала ваша вакансия «${title}». ` +
-                `У меня есть практический опыт в автоматизации процессов, работе с API и интеграциями, ` +
-                `а также базовые навыки Python и SQL. Готов быстро включиться в задачи и учиться новому.\n\n` +
-                `Буду рад обсудить детали на собеседовании.\n\nС уважением, [Ваше имя]`;
-            const done = () => {
-                const old = btn.innerText;
-                btn.innerText = '✅ Скопировано';
-                setTimeout(() => { btn.innerText = old; }, 1500);
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
-            } else {
-                fallbackCopy(text, done);
-            }
+        function getProfileText() {
+            const el = document.getElementById('q-profile');
+            return el ? el.value.trim() : '';
         }
+
+        function saveProfile() {
+            const el = document.getElementById('q-profile');
+            if (el) localStorage.setItem('hh_profile_v1', el.value);
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            const el = document.getElementById('q-profile');
+            if (el) {
+                const saved = localStorage.getItem('hh_profile_v1');
+                if (saved) el.value = saved;
+                el.addEventListener('input', saveProfile);
+            }
+        });
 
         function fallbackCopy(text, cb) {
             const ta = document.createElement('textarea');
@@ -414,6 +426,7 @@ async function fetchWithRetry(url, retries = 3, delay = 1500, timeoutMs = 60000)
                         if (val > 0 && val < minSal && v.salary.currency === 'RUR') { cut++; return; }
                     }
                     const req = (v.snippet && v.snippet.requirement) || '';
+                    if (req.trim().length < 30) { cut++; return; }  // пустое описание — пропускаем
                     const full = `${v.name} ${req}`.toLowerCase();
                     if (stopWords.some(w => full.includes(w))) { cut++; return; }
                     const hits = plusWords.filter(w => full.includes(w));
@@ -492,7 +505,6 @@ async function fetchWithRetry(url, retries = 3, delay = 1500, timeoutMs = 60000)
                         <div class="vac-snippet">${v.cleanReq}</div>
 <div class="vac-actions">
     <a class="btn-open" href="${v.alternate_url}" target="_blank" rel="noopener">🔗 Открыть на hh.ru</a>
-    <button class="btn-cover" onclick="copyForAI('${safeId}', this)">📋 Скопировать для ИИ</button>
     <button class="btn-cover" onclick="copyReplyTemplate('${safeId}', this)">✉️ Скопировать отклик</button>
 </div>
 <div style="margin-top:8px; display:flex; align-items:center; gap:6px; font-size:12px;">
@@ -525,144 +537,24 @@ async function fetchWithRetry(url, retries = 3, delay = 1500, timeoutMs = 60000)
             }
         }
 
-        // --- Обучить ИИ (системный промпт с профилем и правилами) ---
-        function copyTrainAI(btn) {
-            const profile = getProfileText();
-            const prompt = `Ты — технический HR. Оцени вакансию по профилю кандидата.
 
-ПРОФИЛЬ:
-${profile}
-
-Отвечай КРАТКО, обычным текстом (без JSON, без markdown), по пунктам:
-1. Балл: 0-100
-2. Tier: A / B / C
-3. Действие: apply / maybe / skip
-4. Почему (2-3 пункта)
-5. Настораживает (1-2 пункта)
-6. Готовый текст отклика (4-6 предложений)
-
-Правила:
-- Если стек совпадает на 70%+ и уровень подходит — балл >= 70, apply.
-- Если есть стоп-факторы (senior, lead, офис при удалёнке) — балл <= 30, skip.
-- Не выдумывай опыт, которого нет в профиле.
-
-Дальше я буду присылать только вакансии. Отвечай по ним в этом формате.`;
-
-            const done = () => {
-                const old = btn.innerText;
-                btn.innerText = '✅ Обучено';
-                setTimeout(() => { btn.innerText = old; }, 1500);
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(prompt).then(done).catch(() => fallbackCopy(prompt, done));
-            } else {
-                fallbackCopy(prompt, done);
-            }
-        }
-
-        // --- Скопировать только вакансию (сжатую) для ИИ ---
-        async function copyForAI(vacId, btn) {
-            const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
-            if (!vac) return;
-            const rawVac = `${vac.name}\n${(vac.snippet && vac.snippet.requirement) || ''}`;
-
-            const old = btn.innerText;
-            btn.disabled = true;
-            btn.innerText = '⏳ Сжимаем...';
-            try {
-                const resp = await fetch('/api/clean-vacancy', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ vacancy_text: rawVac })
-                });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.error || 'Ошибка сжатия');
-
-                const vacText = `ВАКАНСИЯ:\n${data.cleaned}\n\nОцени по пунктам (1-6).`;
-
-                const done = () => {
-                    btn.innerText = '✅ Скопировано';
-                    setTimeout(() => { btn.innerText = old; btn.disabled = false; }, 1500);
-                };
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(vacText).then(done).catch(() => { fallbackCopy(vacText, done); });
-                } else {
-                    fallbackCopy(vacText, done);
-                }
-            } catch (e) {
-                alert('Ошибка: ' + e.message);
-                btn.innerText = old;
-                btn.disabled = false;
-            }
-        }
-
-        // --- Профиль и копирование для ИИ (без API) ---
-
-        function getProfileText() {
-            const el = document.getElementById('q-profile');
-            return el ? el.value.trim() : '';
-        }
-
-        function saveProfile() {
-            const el = document.getElementById('q-profile');
-            if (el) localStorage.setItem('hh_profile_v1', el.value);
-        }
-        async function copyForAI(vacId, btn) {
-            const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
-            if (!vac) return;
-            const rawVac = `${vac.name}\n${(vac.snippet && vac.snippet.requirement) || ''}`;
-
-            const old = btn.innerText;
-            btn.disabled = true;
-            btn.innerText = '⏳ Сжимаем...';
-            try {
-                const resp = await fetch('/api/clean-vacancy', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ vacancy_text: rawVac })
-                });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.error || 'Ошибка сжатия');
-
-                const vacText = `ВАКАНСИЯ:\n${data.cleaned}\n\nОцени по пунктам (1-6).`;
-
-                const done = () => {
-                    btn.innerText = '✅ Скопировано';
-                    setTimeout(() => { btn.innerText = old; btn.disabled = false; }, 1500);
-                };
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(vacText).then(done).catch(() => { fallbackCopy(vacText, done); });
-                } else {
-                    fallbackCopy(vacText, done);
-                }
-            } catch (e) {
-                alert('Ошибка: ' + e.message);
-                btn.innerText = old;
-                btn.disabled = false;
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const el = document.getElementById('q-profile');
-            if (el) {
-                const saved = localStorage.getItem('hh_profile_v1');
-                if (saved) el.value = saved;
-                el.addEventListener('input', saveProfile);
-            }
-        });
 
         // --- Статусы вакансий ---
 
 
-        // --- Шаблон отклика ---
         function copyReplyTemplate(vacId, btn) {
             const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
             if (!vac) return;
             const emp = (vac.employer && vac.employer.name) || '';
-            const text = `Здравствуйте!\n\nЗаинтересовала вакансия «${vac.name}»${emp ? ' в компании ' + emp : ''}. ` +
-                `У меня есть практический опыт в автоматизации и интеграциях: Python, FastAPI, SQL, Docker, LLM API. ` +
+            const skills = (vac.hits || []).slice(0, 4).join(', ') || 'Python, FastAPI, SQL, Docker';
+
+            const text = `Здравствуйте!\n\n` +
+                `Заинтересовала вакансия «${vac.name}»${emp ? ' в компании ' + emp : ''}. ` +
+                `У меня есть практический опыт по вашему стеку: ${skills}. ` +
                 `Реализовал проекты ОТК-Мастер (Word/Canvas), AIisPower (LLM-роутер), ABZ-каталог (Django). ` +
-                `Готов обсудить детали на собеседовании.\n\nС уважением, Вадим.`;
+                `Готов обсудить детали на собеседовании.\n\n` +
+                `С уважением, Вадим.`;
+
             const done = () => {
                 const old = btn.innerText;
                 btn.innerText = '✅ Скопировано';
@@ -675,40 +567,7 @@ ${profile}
             }
         }
 
-        // --- Скоринг через API (правила) ---
-        async function scoreViaApi(vacId, btn) {
-            const vac = (window.__lastVacancies || []).find(x => String(x.strId) === String(vacId));
-            if (!vac) return;
-            const profile = getProfileText();
-            const rawVac = `${vac.name}\n${(vac.snippet && vac.snippet.requirement) || ''}`;
-            const resultBox = document.getElementById('ai-res-' + vacId);
-            const old = btn.innerText;
-            btn.disabled = true;
-            btn.innerText = '⏳...';
-            try {
-                const resp = await fetch('/api/score-vacancy', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ vacancy_text: rawVac, profile_text: profile })
-                });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.error || 'Ошибка');
-                const tierColor = data.tier === 'A' ? '#00e676' : (data.tier === 'B' ? '#ffd740' : '#ff5252');
-                resultBox.style.display = 'block';
-                resultBox.innerHTML = `
-                    <div style="font-weight:800; color:${tierColor}; margin-bottom:4px;">
-                        Балл: ${data.score}/100 • tier ${data.tier}
-                    </div>
-                    ${(data.reasons || []).map(r => `<div>• ${r}</div>`).join('')}
-                `;
-            } catch (e) {
-                resultBox.style.display = 'block';
-                resultBox.innerHTML = `<div style="color:#ff8a80;">❌ ${e.message}</div>`;
-            } finally {
-                btn.disabled = false;
-                btn.innerText = old;
-            }
-        }
+
 
         // --- Авто-обновление раз в 3 минуты ---
         setInterval(() => {
@@ -780,6 +639,7 @@ ${profile}
                     const score = (v.aiScore != null) ? ` • ${v.aiScore}` : '';
                     return `<div style="font-size:12px; padding:4px 0; border-bottom:1px dashed var(--border);">
                         <div style="display:flex; justify-content:space-between; align-items:start; gap:4px;">
+                            <a href="${v.alternate_url}" target="_blank" rel="noopener" style="color:var(--text); text-decoration:none;">${v.name}</a>
                             <button class="btn" style="padding:0 4px; font-size:10px;" title="Сбросить статус" onclick="setStatus('${v.strId.replace(/'/g, "\\'")}', '')">✕</button>
                         </div>
                         <div style="color:var(--muted); font-size:11px;">${emp}${score}

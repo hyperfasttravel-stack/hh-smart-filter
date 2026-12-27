@@ -21,7 +21,8 @@ HEADERS = {
 
 SERVER_STOP = [
     'senior', 'lead', 'руководитель', 'директор', 'операционный',
-    'офис', 'гибрид',
+    'офис', 'гибрид', 'коммерческий опыт', 'коммерческого опыта', 
+    'коммерческой разработки',
     'от 3 лет', 'от 5 лет', 'холодные звонки', 'продажам', 'продавец',
     'smm', 'маркетолог', 'таргетолог', 'копирайтер', 'дизайнер',
     'бухгалтер', 'логист', 'вэд', 'амбассадор', 'маркетплейс',
@@ -322,4 +323,4 @@ class HHSmartHandler(SimpleHTTPRequestHandler):
 if __name__ == '__main__':
     print("✅ Сервер HH Smart Filter запущен: http://localhost:8000")
     print("   Источник: RSS hh.ru (search_field=name + fallback без него)")
-    HTTPServer(('127.0.0.1', 8000), HHSmartHandler).serve_forever()
+    HTTPServer(('0.0.0.0', 8000), HHSmartHandler).serve_forever()
