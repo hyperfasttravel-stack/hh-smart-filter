@@ -10,7 +10,7 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: |
-          python -m 
+          python app.py 
           if [ -f requirements.txt ]; -r requirements.txt; fi
           if [ -f pyproject.toml ]; fi
       - name: Run tests
